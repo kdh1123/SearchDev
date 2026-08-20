@@ -58,5 +58,7 @@ export type RuntimeResponse =
       settings?: RuleSettings;
       crawlPreview?: CrawlPreview;
       message?: string;
+      /** 화면 성능 측정을 계속할지 여부. false면 콘텐츠 스크립트가 주기 측정을 멈춥니다. */
+      tracking?: boolean;
     }
   | { ok: false; error: string };

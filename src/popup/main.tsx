@@ -1,10 +1,10 @@
-import React, { useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import type { RuleSettings, ScanPreset, ScanState } from '../types/finding';
 import type { RuntimeResponse, TabContext } from '../types/messages';
 import { originPattern } from '../messaging/validation';
 import { calculateHealth } from '../core/health';
-import { applyScanPreset, defaultRuleSettings } from '../core/settings';
+import { applyScanPreset, defaultRuleSettings, visibleFindings } from '../core/settings';
 import { phaseKo } from '../ui/korean';
 import '../ui/base.css';
 import './popup.css';
@@ -14,7 +14,7 @@ function Popup(): React.JSX.Element {
   const [state, setState] = useState<ScanState>();
   const [settings, setSettings] = useState<RuleSettings>(defaultRuleSettings);
   const [message, setMessage] = useState('');
-  const refresh = async (): Promise<void> => {
+  const refresh = useCallback(async (): Promise<void> => {
     const response = (await chrome.runtime.sendMessage({
       type: 'GET_TAB_CONTEXT',
     })) as RuntimeResponse;
@@ -29,10 +29,17 @@ function Popup(): React.JSX.Element {
         if (savedSettings.ok && savedSettings.settings) setSettings(savedSettings.settings);
       }
     }
-  };
+  }, []);
   useEffect(() => {
     void refresh();
-  }, []);
+  }, [refresh]);
+  const running = state?.phase === 'Analyzing' || state?.phase === 'Reloading';
+  useEffect(() => {
+    // 검사 중일 때만 짧은 간격으로 진행 상황을 갱신합니다.
+    if (!running) return;
+    const timer = window.setInterval(() => void refresh(), 1_000);
+    return () => window.clearInterval(timer);
+  }, [running, refresh]);
   const allow = async (): Promise<void> => {
     if (!context) return;
     const pattern = originPattern(context.url);
@@ -75,12 +82,17 @@ function Popup(): React.JSX.Element {
       url: chrome.runtime.getURL(`results.html?tabId=${context.tabId}`),
     });
   };
-  const health = calculateHealth(state, state?.findings ?? []);
-  const important =
-    state?.findings.filter((finding) => ['Critical', 'High'].includes(finding.severity)).length ??
-    0;
+  // 패널·결과 화면과 같은 기준(숨긴 규칙과 기준선 제외)으로 계산해 점수가 화면마다 달라지지 않게 합니다.
+  const findings = useMemo(
+    () => visibleFindings(state?.findings ?? [], settings),
+    [state?.findings, settings],
+  );
+  const health = calculateHealth(state, findings);
+  const important = findings.filter((finding) =>
+    ['Critical', 'High'].includes(finding.severity),
+  ).length;
   const categoryCount = (category: string): number =>
-    state?.findings.filter((finding) => finding.category === category).length ?? 0;
+    findings.filter((finding) => finding.category === category).length;
   return (
     <main className="popup">
       <header>

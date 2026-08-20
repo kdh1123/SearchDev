@@ -39,12 +39,19 @@ function networkFinding(
   });
 }
 
+export interface NetworkAnalysisContext {
+  settings?: RuleSettings;
+  /** 같은 방식·주소로 앞서 관찰된 요청 수. 중복 요청 판단에만 사용합니다. */
+  previousRequests?: number;
+}
+
 export function analyzeNetworkRecord(
   record: NetworkRecord,
   pageUrl: string,
-  prior: NetworkRecord[] = [],
-  settings: RuleSettings = defaultRuleSettings,
+  context: NetworkAnalysisContext = {},
 ): Finding[] {
+  const settings = context.settings ?? defaultRuleSettings;
+  const previousRequests = context.previousRequests ?? 0;
   const findings: Finding[] = [];
   const refs = ['https://developer.mozilla.org/en-US/docs/Web/HTTP/Status'];
   if (record.status >= 400)
@@ -116,7 +123,7 @@ export function analyzeNetworkRecord(
         {
           ruleId: 'network.slow',
           title: 'Slow network request',
-          description: 'The observed request exceeded the conservative two-second threshold.',
+          description: `The observed request exceeded the configured ${settings.slowRequestMs} ms threshold.`,
           whyItMatters: 'Slow critical requests delay interactivity and user-visible content.',
           category: 'Performance',
           severity: record.duration > settings.verySlowRequestMs ? 'Medium' : 'Low',
@@ -172,8 +179,7 @@ export function analyzeNetworkRecord(
         'HTTPS page requested an HTTP URL',
       ),
     );
-  const same = prior.filter((item) => item.method === record.method && item.url === record.url);
-  if (same.length >= 1 && !record.fromCache)
+  if (previousRequests >= 1 && !record.fromCache)
     findings.push(
       networkFinding(
         record,
@@ -190,7 +196,7 @@ export function analyzeNetworkRecord(
             'Deduplicate callers, share in-flight promises, or configure effective caching.',
           references: ['https://developer.mozilla.org/en-US/docs/Web/HTTP/Caching'],
         },
-        `${record.method} ${record.url} was previously observed`,
+        `${record.method} ${record.url} was already requested ${previousRequests} time(s) without a cache hit`,
       ),
     );
   if (record.mimeType === '' && record.status >= 200 && record.status < 400)

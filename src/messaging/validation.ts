@@ -53,12 +53,16 @@ export function isRuntimeMessage(value: unknown): value is RuntimeMessage {
       return false;
   }
   if (type === 'CONTENT_RESULTS' && !isMetrics(Reflect.get(value, 'metrics'))) return false;
-  if (
-    type === 'CRAWL_RESULTS' &&
-    (typeof Reflect.get(value, 'pagesScanned') !== 'number' ||
-      (Reflect.get(value, 'pagesScanned') as number) > 100)
-  )
-    return false;
+  if (type === 'CRAWL_RESULTS') {
+    const pagesScanned = Reflect.get(value, 'pagesScanned');
+    if (
+      typeof pagesScanned !== 'number' ||
+      !Number.isFinite(pagesScanned) ||
+      pagesScanned < 0 ||
+      pagesScanned > 100
+    )
+      return false;
+  }
   if (type === 'NETWORK_RECORD' && !isNetworkRecord(Reflect.get(value, 'record'))) return false;
   if (
     type === 'NETWORK_RECORD' &&
@@ -168,7 +172,8 @@ function isMetrics(value: unknown): boolean {
     value.navigation !== undefined &&
     (!isPlainObject(value.navigation) ||
       Object.values(value.navigation).some(
-        (item) => typeof item !== 'number' || !Number.isFinite(item),
+        // 측정되지 않은 항목은 undefined로 전달될 수 있으므로 허용합니다.
+        (item) => item !== undefined && (typeof item !== 'number' || !Number.isFinite(item)),
       ))
   )
     return false;

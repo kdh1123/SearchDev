@@ -173,6 +173,7 @@ function Detail({
             void navigator.clipboard
               .writeText(JSON.stringify(finding, null, 2))
               .then(() => setFeedback('복사했습니다.'))
+              .catch(() => setFeedback('복사하지 못했습니다. 내용을 직접 선택해 복사해 주세요.'))
           }
         >
           내용 복사
@@ -365,11 +366,14 @@ function Panel(): React.JSX.Element {
     if (stateResponse.ok) setState(stateResponse.state);
     if (settingsResponse.ok && settingsResponse.settings) setSettings(settingsResponse.settings);
   }, []);
+  const busy =
+    state?.phase === 'Analyzing' || state?.phase === 'Reloading' || state?.phase === 'Recording';
   useEffect(() => {
     void refresh();
-    const timer = window.setInterval(() => void refresh(), 750);
+    // 검사가 진행 중일 때만 자주 새로 고칩니다. 끝난 뒤에는 간격을 늘려 불필요한 통신을 줄입니다.
+    const timer = window.setInterval(() => void refresh(), busy ? 750 : 3_000);
     return () => window.clearInterval(timer);
-  }, [refresh]);
+  }, [refresh, busy]);
   useEffect(() => {
     const listener = (): void => {
       setNotice('페이지 이동을 확인했습니다. 결과를 다시 불러오는 중입니다.');
@@ -862,7 +866,16 @@ function Panel(): React.JSX.Element {
               <span>전송량</span>
             </div>
             {state?.networkRecords.length ? (
-              <NetworkGrid records={state.networkRecords} />
+              <>
+                {state.metrics.httpRequests > state.networkRecords.length && (
+                  <p className="muted">
+                    전체 {state.metrics.httpRequests.toLocaleString()}건 중 최근{' '}
+                    {state.networkRecords.length.toLocaleString()}건을 표시합니다. 전체 목록은
+                    보고서로 저장해 확인하세요.
+                  </p>
+                )}
+                <NetworkGrid records={state.networkRecords} />
+              </>
             ) : (
               <p className="empty">
                 이 화면을 연 상태에서 페이지를 이동하거나 ‘새로고침 후 검사’를 실행하세요.

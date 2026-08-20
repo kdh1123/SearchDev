@@ -95,7 +95,7 @@ describe('requested improvements', () => {
       responseHeaders: {},
     };
     const settings = { ...defaultRuleSettings, slowRequestMs: 200, largeScriptBytes: 10_000 };
-    const findings = analyzeNetworkRecord(record, 'https://example.test', [], settings);
+    const findings = analyzeNetworkRecord(record, 'https://example.test', { settings });
     expect(findings.map((finding) => finding.ruleId)).toEqual(
       expect.arrayContaining(['network.slow', 'network.large-resource']),
     );

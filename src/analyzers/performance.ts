@@ -17,6 +17,11 @@ interface EventTimingEntry extends PerformanceEntry {
   interactionId: number;
 }
 
+/** 아직 발생하지 않은 이벤트의 타이밍은 0으로 보고되므로, 측정값으로 오해하지 않도록 비웁니다. */
+function measured(value: number | undefined): number | undefined {
+  return typeof value === 'number' && value > 0 ? value : undefined;
+}
+
 export function capturePerformance(): PerformanceSnapshot {
   const navigation = performance.getEntriesByType('navigation')[0] as
     PerformanceNavigationTiming | undefined;
@@ -28,11 +33,11 @@ export function capturePerformance(): PerformanceSnapshot {
     .filter((entry) => entry.interactionId > 0)
     .map((entry) => entry.duration);
   return {
-    ttfb: navigation?.responseStart,
-    domContentLoaded: navigation ? navigation.domContentLoadedEventEnd : undefined,
-    load: navigation ? navigation.loadEventEnd : undefined,
-    fcp: fcp?.startTime,
-    lcp: lcpEntries.at(-1)?.startTime,
+    ttfb: measured(navigation?.responseStart),
+    domContentLoaded: measured(navigation?.domContentLoadedEventEnd),
+    load: measured(navigation?.loadEventEnd),
+    fcp: measured(fcp?.startTime),
+    lcp: measured(lcpEntries.at(-1)?.startTime),
     cls: shifts
       .filter((entry) => !entry.hadRecentInput)
       .reduce((sum, entry) => sum + entry.value, 0),
@@ -71,15 +76,20 @@ export function createWebVitalsTracker(
     const initial = capturePerformance();
     onSnapshot({ ...initial, lcp: lcp ?? initial.lcp, cls, inp: inp ?? initial.inp }, final);
   };
-  const timer = window.setInterval(() => emit(false), 2_000);
+  // 화면이 보이지 않을 때는 측정값이 갱신되지 않으므로 불필요한 메시지를 보내지 않습니다.
+  const timer = window.setInterval(() => {
+    if (document.visibilityState === 'visible') emit(false);
+  }, 2_000);
   const visibility = (): void => {
     if (document.visibilityState === 'hidden') emit(true);
   };
+  const pagehide = (): void => emit(true);
   document.addEventListener('visibilitychange', visibility);
-  window.addEventListener('pagehide', () => emit(true), { once: true });
+  window.addEventListener('pagehide', pagehide, { once: true });
   return () => {
     window.clearInterval(timer);
     document.removeEventListener('visibilitychange', visibility);
+    window.removeEventListener('pagehide', pagehide);
     observers.forEach((observer) => observer.disconnect());
   };
 }

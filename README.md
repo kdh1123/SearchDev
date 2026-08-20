@@ -4,11 +4,63 @@ SearchDev is a local-first Chrome DevTools extension for diagnosing browser-obse
 
 SearchDev is a defensive assistant, not an exploit scanner. A sink such as `innerHTML` is reported as a **Potential dangerous JavaScript sink** unless control of the input and a real data flow can be established without attacking the target.
 
+The extension interface is Korean. The [빠른 시작 (한국어)](#빠른-시작-한국어) section below matches the buttons you actually see on screen.
+
+## 빠른 시작 (한국어)
+
+SearchDev는 **내가 소유했거나 검사 허가를 받은 사이트**만 진단하는 도구입니다. 모든 처리는 내 컴퓨터에서만 이루어지고, 외부로 자료를 보내지 않습니다.
+
+### 설치
+
+1. 터미널에서 `npm install` 후 `npm run build`를 실행합니다.
+2. 크롬 주소창에 `chrome://extensions`를 입력합니다.
+3. 오른쪽 위 **개발자 모드**를 켭니다.
+4. **압축해제된 확장 프로그램을 로드합니다**를 누르고, 저장소가 아니라 새로 만들어진 **`dist` 폴더**를 선택합니다.
+5. 도구 모음에서 SearchDev를 고정해 두면 편합니다.
+
+### 사용 순서
+
+1. 검사할 사이트를 엽니다.
+2. 도구 모음의 SearchDev 아이콘을 누르고 **이 사이트 허용**을 선택합니다. 지금 열려 있는 사이트 주소 하나에만 권한을 요청합니다.
+3. **검사 시작**을 누릅니다. 요약 결과가 팝업에 바로 표시됩니다.
+4. **결과 자세히 보기**를 누르면 문제를 쉬운 말로 풀어 쓴 결과 화면이 열립니다.
+5. 통신 기록까지 보려면 `F12`로 개발자 도구를 열고 **SearchDev** 탭을 선택합니다.
+
+### 개발자 도구 패널의 버튼
+
+| 버튼                       | 하는 일                                                                             |
+| -------------------------- | ----------------------------------------------------------------------------------- |
+| **표준 검사**(프리셋 이름) | 지금 화면의 구조·오류·저장소·스크립트·속도를 확인합니다                             |
+| **새로고침 후 검사**       | 확인 후 페이지를 새로 불러오면서 처음부터 통신 기록을 모읍니다                      |
+| **사이트 내부 탐색**       | 방문할 주소 목록을 먼저 보여 주고, 확인을 눌러야 같은 사이트 안만 읽기로 둘러봅니다 |
+| **쿠키 보안 설정 검사**    | 별도 동의 후 쿠키의 보안 옵션만 확인합니다. 쿠키 값은 저장하지 않습니다             |
+| **중지**                   | 진행 중인 검사와 탐색을 즉시 멈춥니다                                               |
+| **보고서 저장…**           | HTML·마크다운·JSON·SARIF 형식으로 결과를 내려받습니다                               |
+
+### 결과를 읽는 법
+
+- **사이트 건강 점수**: 발견한 문제의 심각도와 근거 강도를 합친 참고 점수입니다. 공식 보안 인증 점수가 아닙니다.
+- **중요도**(치명적 / 높음 / 보통 / 낮음 / 안내): 영향의 크기입니다.
+- **확인 정도**(확인됨 / 가능성 높음 / 검토 필요): 근거의 확실성입니다. SearchDev는 공격을 시도하지 않으므로, "검토 필요"는 "취약하다"는 뜻이 아니라 "사람이 확인해야 한다"는 뜻입니다.
+- 각 항목을 펼치면 **무엇이 문제인지 / 왜 확인해야 하는지 / 개발자에게 요청할 내용**이 순서대로 나옵니다. 이 문장을 그대로 담당자에게 전달해도 됩니다.
+- 같은 문제가 한 화면에서 20건을 넘으면 상위 20건만 개별로 보여 주고, 나머지는 전체 건수를 알려 주는 요약 항목 한 건으로 묶습니다.
+
+### 자주 겪는 상황
+
+| 화면에 나오는 안내                        | 원인과 해결 방법                                                                    |
+| ----------------------------------------- | ----------------------------------------------------------------------------------- |
+| 이 화면은 검사할 수 없습니다              | `chrome://`, 확장 프로그램 페이지, 새 탭 화면은 브라우저 정책상 검사할 수 없습니다  |
+| 현재 사이트 접근 허용이 필요합니다        | 팝업이나 패널에서 **이 사이트 허용**을 먼저 누르세요                                |
+| 현재 페이지와 연결하지 못했습니다         | 페이지를 새로고침한 뒤 다시 시도하세요. 페이지가 아직 로딩 중이면 연결되지 않습니다 |
+| 화면 구조 확인이 시간 한도에 도달했습니다 | 화면이 매우 큽니다. **검사 설정 → 정밀 검사**를 고르면 더 넓게 확인합니다           |
+| 발견 항목이 너무 많아 …건만 표시합니다    | 중요도가 높은 항목부터 표시합니다. 문제를 줄여 가며 다시 검사하세요                 |
+| 통신 기록이 비어 있습니다                 | 개발자 도구를 연 상태에서 **새로고침 후 검사**를 실행해야 통신이 기록됩니다         |
+
 ## Features
 
-- Toolbar popup with current origin, permission state, Quick Scan, and Stop
-- DevTools `SearchDev` panel with Overview, Findings, Errors, Network, and Performance views
-- Reload & Scan recording through `chrome.devtools.network`
+- Toolbar popup with current origin, permission state, preset selection, scan, stop, and a link to the plain-language results page
+- DevTools `SearchDev` panel with Overview, Findings, Errors, Network, Performance, and Settings views
+- Reload-and-scan recording through `chrome.devtools.network`
 - Runtime `error`, resource error, and `unhandledrejection` capture with deduplication
 - DOM/accessibility checks: duplicate IDs, image alt, controls and labels, iframe title/sandbox, empty and JavaScript links, heading order, inline handlers, large/deep DOM, insecure form actions
 - External script/style origin and SRI observations
@@ -20,7 +72,8 @@ SearchDev is a defensive assistant, not an exploit scanner. A sink such as `inne
 - Element highlight for live DOM findings
 - JSON, Markdown, and standalone HTML reports with URL/header redaction
 - Explicit same-origin crawler: GET only, depth 2, maximum 30 pages, concurrency 1, two requests/second, immediate Stop, and conservative state-changing URL/context exclusions
-- State recovery from `chrome.storage.session` after a service-worker restart
+- Per-rule finding caps with an aggregate summary, so a page with hundreds of identical defects stays readable and never exceeds the runtime message limit
+- State recovery from `chrome.storage.session` and IndexedDB after a service-worker restart, scoped to tabs that are still open on the same origin
 
 ## Architecture
 
@@ -73,13 +126,15 @@ After rebuilding, use the extension card's Reload button on `chrome://extensions
 
 ## Use
 
+On-screen labels are Korean; the English name of each control is given in parentheses.
+
 1. Navigate to a site you own or have permission to test.
-2. Click SearchDev and choose **Allow this site**. SearchDev requests only that origin at runtime.
-3. Click **Quick Scan** for current DOM, runtime, storage, JavaScript, and performance observations.
-4. Open Chrome DevTools and select **SearchDev** for full results.
-5. Choose **Reload & Scan** to confirm a reload and record network traffic from navigation start.
-6. Optionally choose **Enable Cookie Audit**. This requests the Chrome `cookies` permission separately; values are never retained.
-7. Optionally choose **Active Crawl…**, review the exact scope, and confirm. Use **Stop** at any time.
+2. Click SearchDev and choose **이 사이트 허용** (Allow this site). SearchDev requests only that origin at runtime.
+3. Click **검사 시작** (Start scan) for current DOM, runtime, storage, JavaScript, and performance observations.
+4. Open Chrome DevTools and select **SearchDev** for full results, or use **결과 자세히 보기** (Open results) for the plain-language page.
+5. Choose **새로고침 후 검사** (Reload and scan) to confirm a reload and record network traffic from navigation start.
+6. Optionally choose **쿠키 보안 설정 검사** (Cookie audit). This requests the Chrome `cookies` permission separately; values are never retained.
+7. Optionally choose **사이트 내부 탐색** (Same-origin crawl), review the exact scope, and confirm. Use **중지** (Stop) at any time.
 
 ### Scan states
 
@@ -99,7 +154,7 @@ After rebuilding, use the extension card's Reload button on `chrome://extensions
 | optional `http://*/*`, `https://*/*` | Grant only the origin the user chose                               |
 | optional `cookies`                   | Inspect flags and scope metadata only after a separate user action |
 
-The standard manifest deliberately omits `debugger`, broad mandatory host access, downloads, and externally connected messaging.
+The standard manifest deliberately omits `debugger`, broad mandatory host access, `tabs`, downloads, and externally connected messaging. The only web-accessible resource is the JavaScript AST analyzer worker, and it is published with `use_dynamic_url` so visited sites cannot use a stable extension resource URL to fingerprint the installation.
 
 ## Security and privacy model
 
@@ -114,12 +169,17 @@ The standard manifest deliberately omits `debugger`, broad mandatory host access
 ## Tests
 
 ```bash
-npm test              # deterministic Vitest suite
+npm test              # deterministic Vitest suite (analyzers, crawler, reports, regressions)
 npm run test:e2e      # local fixture in Playwright (requires installed Chromium)
+npm run test:extension # loads dist/ in Chromium and verifies the MV3 surfaces
 npm run typecheck
 npm run lint
 npm run build
 ```
+
+`npm run test:extension` loads the built extension in Chromium and verifies that the service worker starts, the popup and results pages render, and the AST analyzer worker is still readable from an ordinary page origin through its dynamic URL.
+
+`npm run dev` serves `preview.html`, a standalone harness that renders the DevTools panel against fixture data without loading the extension. Use it for UI work.
 
 The local fixture deliberately contains a rejected promise, broken image, duplicate ID, missing labels/alt text, an unsafe sink candidate, HTTP 404/500 endpoints, and a slow endpoint. It does not interact with an external site.
 
@@ -138,7 +198,7 @@ src/messaging/        runtime schema guards
 src/reporting/        redacted report exporters
 src/types/            common Finding, scan, and message types
 src/utils/            fingerprinting, URL scope, and redaction
-tests/                unit tests, Playwright fixture, demo server
+tests/                unit and regression tests, Playwright fixture, extension smoke test, demo server
 docs/                 security and rule-authoring notes
 ```
 
@@ -152,7 +212,7 @@ A scan with no findings is not proof of security or compliance. Confirmed means 
 
 ## Implemented advanced improvements
 
-- IndexedDB-backed capture recovery with a virtualized network grid for sessions up to 50,000 records
+- IndexedDB-backed capture recovery with a virtualized network grid; up to 50,000 records are kept in memory, the most recent 1,000 are streamed to the UI, and the most recent 5,000 survive a service-worker restart
 - A separate optional `build:advanced` manifest that contains `chrome.debugger`; the standard build remains least-privilege
 - Acorn AST analysis in a Web Worker with DOMPurify, Angular, Trusted Types, and encoding sanitizer models
 - Same-origin iframe aggregation and open shadow-root traversal with configurable node, depth, count, and time budgets

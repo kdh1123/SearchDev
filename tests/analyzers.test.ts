@@ -71,9 +71,9 @@ describe('analyzers', () => {
       requestHeaders: {},
       responseHeaders: {},
     };
-    const findings = analyzeNetworkRecord(record, 'https://example.test', [
-      { ...record, requestId: '0' },
-    ]);
+    const findings = analyzeNetworkRecord(record, 'https://example.test', {
+      previousRequests: 1,
+    });
     expect(findings.map((finding) => finding.ruleId)).toEqual(
       expect.arrayContaining(['network.http-error', 'network.slow', 'network.duplicate']),
     );

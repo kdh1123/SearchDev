@@ -1,7 +1,7 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import { calculateHealth } from '../core/health';
-import { defaultRuleSettings } from '../core/settings';
+import { defaultRuleSettings, visibleFindings } from '../core/settings';
 import { downloadReport } from '../reporting/export';
 import type { FindingCategory, RuleSettings, ScanState } from '../types/finding';
 import { categories, severities } from '../types/finding';
@@ -36,16 +36,23 @@ function Results(): React.JSX.Element {
     else setError(stateResponse.error);
     if (settingsResponse.ok && settingsResponse.settings) setSettings(settingsResponse.settings);
   }, []);
+  const running = state?.phase === 'Analyzing' || state?.phase === 'Reloading';
   useEffect(() => {
     void refresh();
-    const timer = window.setInterval(() => void refresh(), 1_000);
+    // 검사가 끝나면 갱신 간격을 늘려 불필요한 통신을 줄입니다.
+    const timer = window.setInterval(() => void refresh(), running ? 1_000 : 5_000);
     return () => window.clearInterval(timer);
-  }, [refresh]);
+  }, [refresh, running]);
 
   const findings = useMemo(() => {
     const suppressed = new Set(settings.suppressedRuleIds);
     return (state?.findings ?? []).filter((finding) => !suppressed.has(finding.ruleId));
   }, [settings.suppressedRuleIds, state?.findings]);
+  // 점수는 팝업·패널과 동일하게 기준선까지 제외한 목록으로 계산합니다.
+  const scored = useMemo(
+    () => visibleFindings(state?.findings ?? [], settings),
+    [state?.findings, settings],
+  );
   const ordered = useMemo(
     () =>
       [...findings].sort(
@@ -53,7 +60,12 @@ function Results(): React.JSX.Element {
       ),
     [findings],
   );
-  const health = calculateHealth(state, findings);
+  const health = calculateHealth(state, scored);
+  // 기준선 지문은 최대 5만 건까지 저장될 수 있으므로 매 항목마다 배열을 훑지 않습니다.
+  const baseline = useMemo(
+    () => new Set(settings.baselineFingerprints),
+    [settings.baselineFingerprints],
+  );
   const count = (category: FindingCategory): number =>
     findings.filter((finding) => finding.category === category).length;
   const important = findings.filter(
@@ -162,9 +174,7 @@ function Results(): React.JSX.Element {
                 <span className="pill">{confidenceKo[finding.confidence]}</span>
                 <span>
                   {categoryKo[finding.category]} ·{' '}
-                  {settings.baselineFingerprints.includes(finding.fingerprint)
-                    ? '기존 문제'
-                    : '새 문제'}
+                  {baseline.has(finding.fingerprint) ? '기존 문제' : '새 문제'}
                 </span>
               </summary>
               <div className="finding-explanation">
