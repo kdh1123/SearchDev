@@ -4,10 +4,16 @@ import { categories, confidences, severities } from '../types/finding';
 const allowed = new Set<RuntimeMessage['type']>([
   'GET_TAB_CONTEXT',
   'GET_STATE',
+  'GET_SETTINGS',
+  'UPDATE_SETTINGS',
+  'START_ADVANCED_CAPTURE',
+  'STOP_ADVANCED_CAPTURE',
   'START_SCAN',
+  'PREVIEW_CRAWL',
   'STOP_SCAN',
   'CONTENT_RESULTS',
   'NETWORK_RECORD',
+  'PERFORMANCE_UPDATE',
   'RESET_SCAN',
   'HIGHLIGHT_ELEMENT',
   'SPA_NAVIGATION',
@@ -29,7 +35,7 @@ export function isRuntimeMessage(value: unknown): value is RuntimeMessage {
   if (type === 'HIGHLIGHT_ELEMENT' && typeof Reflect.get(value, 'selector') !== 'string')
     return false;
   if (
-    type === 'START_CRAWL' &&
+    (type === 'START_CRAWL' || type === 'PREVIEW_CRAWL') &&
     (typeof Reflect.get(value, 'maxPages') !== 'number' ||
       typeof Reflect.get(value, 'maxDepth') !== 'number')
   )
@@ -54,6 +60,15 @@ export function isRuntimeMessage(value: unknown): value is RuntimeMessage {
   )
     return false;
   if (type === 'NETWORK_RECORD' && !isNetworkRecord(Reflect.get(value, 'record'))) return false;
+  if (
+    type === 'NETWORK_RECORD' &&
+    Reflect.get(value, 'source') !== undefined &&
+    !['devtools', 'debugger'].includes(String(Reflect.get(value, 'source')))
+  )
+    return false;
+  if (type === 'UPDATE_SETTINGS' && !isRuleSettings(Reflect.get(value, 'settings'))) return false;
+  if (type === 'PERFORMANCE_UPDATE' && !isWebVitalsSnapshot(Reflect.get(value, 'snapshot')))
+    return false;
   return true;
 }
 
@@ -184,7 +199,50 @@ function isNetworkRecord(value: unknown): boolean {
     ) &&
     typeof value.fromCache === 'boolean' &&
     isStringRecord(value.requestHeaders) &&
-    isStringRecord(value.responseHeaders)
+    isStringRecord(value.responseHeaders) &&
+    (value.redirectUrl === undefined ||
+      (typeof value.redirectUrl === 'string' && value.redirectUrl.length <= 10_000))
+  );
+}
+
+function isRuleSettings(value: unknown): boolean {
+  if (!isPlainObject(value)) return false;
+  const numbers = [
+    'slowRequestMs',
+    'verySlowRequestMs',
+    'largeScriptBytes',
+    'largeImageBytes',
+    'largeOtherBytes',
+    'maxDomNodes',
+    'maxDomDepth',
+    'maxShadowRoots',
+    'maxSameOriginFrames',
+    'domTimeBudgetMs',
+  ];
+  return (
+    ['quick', 'standard', 'thorough'].includes(String(value.scanPreset)) &&
+    numbers.every((key) => typeof value[key] === 'number' && Number.isFinite(value[key])) &&
+    ['suppressedRuleIds', 'baselineFingerprints'].every(
+      (key) =>
+        Array.isArray(value[key]) &&
+        (value[key] as unknown[]).length <= 50_000 &&
+        (value[key] as unknown[]).every((item) => typeof item === 'string' && item.length <= 1_000),
+    )
+  );
+}
+
+function isWebVitalsSnapshot(value: unknown): boolean {
+  if (!isPlainObject(value)) return false;
+  if (
+    typeof value.observedAt !== 'number' ||
+    !Number.isFinite(value.observedAt) ||
+    typeof value.final !== 'boolean' ||
+    !['visible', 'hidden', 'prerender', 'unloaded'].includes(String(value.visibility))
+  )
+    return false;
+  return ['fcp', 'lcp', 'cls', 'inp'].every(
+    (key) =>
+      value[key] === undefined || (typeof value[key] === 'number' && Number.isFinite(value[key])),
   );
 }
 

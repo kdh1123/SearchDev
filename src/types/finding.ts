@@ -14,6 +14,7 @@ export const categories = [
 export type Severity = (typeof severities)[number];
 export type Confidence = (typeof confidences)[number];
 export type FindingCategory = (typeof categories)[number];
+export type ScanPreset = 'quick' | 'standard' | 'thorough';
 
 export interface Evidence {
   summary: string;
@@ -64,6 +65,17 @@ export interface ScanMetrics {
     cls?: number;
     inp?: number;
   };
+  webVitalsHistory?: WebVitalsSnapshot[];
+}
+
+export interface WebVitalsSnapshot {
+  observedAt: number;
+  visibility: DocumentVisibilityState;
+  final: boolean;
+  fcp?: number;
+  lcp?: number;
+  cls?: number;
+  inp?: number;
 }
 
 export interface ScanState {
@@ -92,4 +104,21 @@ export interface NetworkRecord {
   fromCache: boolean;
   requestHeaders: Record<string, string>;
   responseHeaders: Record<string, string>;
+  redirectUrl?: string;
+}
+
+export interface RuleSettings {
+  scanPreset: ScanPreset;
+  slowRequestMs: number;
+  verySlowRequestMs: number;
+  largeScriptBytes: number;
+  largeImageBytes: number;
+  largeOtherBytes: number;
+  maxDomNodes: number;
+  maxDomDepth: number;
+  maxShadowRoots: number;
+  maxSameOriginFrames: number;
+  domTimeBudgetMs: number;
+  suppressedRuleIds: string[];
+  baselineFingerprints: string[];
 }

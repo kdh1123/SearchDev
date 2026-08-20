@@ -1,14 +1,18 @@
 import React, { useEffect, useState } from 'react';
 import { createRoot } from 'react-dom/client';
-import type { ScanState } from '../types/finding';
+import type { RuleSettings, ScanPreset, ScanState } from '../types/finding';
 import type { RuntimeResponse, TabContext } from '../types/messages';
 import { originPattern } from '../messaging/validation';
+import { calculateHealth } from '../core/health';
+import { applyScanPreset, defaultRuleSettings } from '../core/settings';
+import { phaseKo } from '../ui/korean';
 import '../ui/base.css';
 import './popup.css';
 
 function Popup(): React.JSX.Element {
   const [context, setContext] = useState<TabContext>();
   const [state, setState] = useState<ScanState>();
+  const [settings, setSettings] = useState<RuleSettings>(defaultRuleSettings);
   const [message, setMessage] = useState('');
   const refresh = async (): Promise<void> => {
     const response = (await chrome.runtime.sendMessage({
@@ -17,11 +21,12 @@ function Popup(): React.JSX.Element {
     if (response.ok && response.context) {
       setContext(response.context);
       if (response.context.tabId !== undefined) {
-        const current = (await chrome.runtime.sendMessage({
-          type: 'GET_STATE',
-          tabId: response.context.tabId,
-        })) as RuntimeResponse;
+        const [current, savedSettings] = (await Promise.all([
+          chrome.runtime.sendMessage({ type: 'GET_STATE', tabId: response.context.tabId }),
+          chrome.runtime.sendMessage({ type: 'GET_SETTINGS' }),
+        ])) as [RuntimeResponse, RuntimeResponse];
         if (current.ok) setState(current.state);
+        if (savedSettings.ok && savedSettings.settings) setSettings(savedSettings.settings);
       }
     }
   };
@@ -33,50 +38,86 @@ function Popup(): React.JSX.Element {
     const pattern = originPattern(context.url);
     if (!pattern) return;
     const granted = await chrome.permissions.request({ origins: [pattern] });
-    setMessage(granted ? 'Site access granted.' : 'Permission was not granted.');
+    setMessage(granted ? '현재 사이트 접근을 허용했습니다.' : '사이트 접근이 허용되지 않았습니다.');
     await refresh();
   };
   const scan = async (): Promise<void> => {
-    if (!context?.tabId) return;
+    if (context?.tabId === undefined) return;
     const response = (await chrome.runtime.sendMessage({
       type: 'START_SCAN',
       tabId: context.tabId,
       url: context.url,
     })) as RuntimeResponse;
     setMessage(
-      response.ok ? 'Scan started. Open DevTools for full network results.' : response.error,
+      response.ok
+        ? '검사를 시작했습니다. 자세한 결과는 개발자 도구의 SearchDev에서 확인하세요.'
+        : response.error,
     );
     await refresh();
   };
   const stop = async (): Promise<void> => {
-    if (!context?.tabId) return;
+    if (context?.tabId === undefined) return;
     await chrome.runtime.sendMessage({ type: 'STOP_SCAN', tabId: context.tabId });
     await refresh();
   };
+  const changePreset = async (preset: ScanPreset): Promise<void> => {
+    const next = applyScanPreset(settings, preset);
+    const response = (await chrome.runtime.sendMessage({
+      type: 'UPDATE_SETTINGS',
+      settings: next,
+    })) as RuntimeResponse;
+    if (response.ok && response.settings) setSettings(response.settings);
+    else if (!response.ok) setMessage(response.error);
+  };
+  const openResults = async (): Promise<void> => {
+    if (context?.tabId === undefined) return;
+    await chrome.tabs.create({
+      url: chrome.runtime.getURL(`results.html?tabId=${context.tabId}`),
+    });
+  };
+  const health = calculateHealth(state, state?.findings ?? []);
+  const important =
+    state?.findings.filter((finding) => ['Critical', 'High'].includes(finding.severity)).length ??
+    0;
+  const categoryCount = (category: string): number =>
+    state?.findings.filter((finding) => finding.category === category).length ?? 0;
   return (
     <main className="popup">
       <header>
         <div className="logo">SD</div>
         <div>
           <h1>SearchDev</h1>
-          <span className={`status ${state?.phase ?? 'Stopped'}`}>{state?.phase ?? 'Ready'}</span>
+          <span className={`status ${state?.phase ?? 'Stopped'}`}>
+            {state ? phaseKo[state.phase] : '검사 대기'}
+          </span>
         </div>
       </header>
       <section className="site card">
-        <strong>{context?.title ?? 'Loading current tab…'}</strong>
-        <span className="mono muted">{context?.origin || 'Unsupported Chrome page'}</span>
+        <strong>{context?.title ?? '현재 탭을 확인하는 중…'}</strong>
+        <span className="mono muted">{context?.origin || '검사할 수 없는 Chrome 화면'}</span>
         <span>
           {context?.supported
             ? context.permissionGranted
-              ? 'Site access allowed'
-              : 'Site access required'
-            : 'This page cannot be scanned'}
+              ? '사이트 접근 허용됨'
+              : '검사하려면 사이트 접근 허용 필요'
+            : '이 화면은 검사할 수 없습니다'}
         </span>
       </section>
+      <label className="preset-select">
+        <span>검사 범위</span>
+        <select
+          value={settings.scanPreset}
+          onChange={(event) => void changePreset(event.target.value as ScanPreset)}
+        >
+          <option value="quick">빠른 검사</option>
+          <option value="standard">표준 검사</option>
+          <option value="thorough">정밀 검사</option>
+        </select>
+      </label>
       <div className="actions">
         {!context?.permissionGranted && (
           <button className="primary" disabled={!context?.supported} onClick={() => void allow()}>
-            Allow this site
+            이 사이트 허용
           </button>
         )}
         <button
@@ -84,19 +125,40 @@ function Popup(): React.JSX.Element {
           disabled={!context?.permissionGranted}
           onClick={() => void scan()}
         >
-          Quick Scan
+          검사 시작
         </button>
         <button disabled={!state || state.phase === 'Stopped'} onClick={() => void stop()}>
-          Stop Scan
+          검사 중지
         </button>
-        <button onClick={() => setMessage('Press F12 (or ⌥⌘I), then select the SearchDev panel.')}>
-          Open SearchDev
+        <button disabled={!state} onClick={() => void openResults()}>
+          결과 자세히 보기
         </button>
       </div>
       {state && (
-        <footer>
-          {state.findings.length} findings · {state.metrics.httpRequests} requests
-        </footer>
+        <section className="popup-results card">
+          <div className="popup-score">
+            <span>사이트 건강 점수</span>
+            <strong>{health.score ?? '—'}</strong>
+            <small>{health.label} · 공식 인증 점수가 아닙니다.</small>
+          </div>
+          <div className="popup-metrics">
+            <span>
+              <b>{important}</b> 중요 문제
+            </span>
+            <span>
+              <b>{categoryCount('Errors')}</b> 오류
+            </span>
+            <span>
+              <b>{categoryCount('Performance')}</b> 성능
+            </span>
+            <span>
+              <b>{categoryCount('Accessibility')}</b> 접근성
+            </span>
+            <span>
+              <b>{categoryCount('Security')}</b> 보안 설정
+            </span>
+          </div>
+        </section>
       )}
       {message && <p className="notice">{message}</p>}
     </main>

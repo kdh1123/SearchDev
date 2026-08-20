@@ -1,9 +1,15 @@
-import type { Finding, NetworkRecord, ScanState } from './finding';
+import type { CrawlPreview } from '../crawler/sameOriginCrawler';
+import type { Finding, NetworkRecord, RuleSettings, ScanState, WebVitalsSnapshot } from './finding';
 
 export type RuntimeMessage =
   | { type: 'GET_TAB_CONTEXT'; tabId?: number }
   | { type: 'GET_STATE'; tabId: number }
+  | { type: 'GET_SETTINGS' }
+  | { type: 'UPDATE_SETTINGS'; settings: RuleSettings }
+  | { type: 'START_ADVANCED_CAPTURE'; tabId: number }
+  | { type: 'STOP_ADVANCED_CAPTURE'; tabId: number }
   | { type: 'START_SCAN'; tabId: number; url: string }
+  | { type: 'PREVIEW_CRAWL'; tabId: number; url: string; maxPages: number; maxDepth: number }
   | { type: 'START_CRAWL'; tabId: number; url: string; maxPages: number; maxDepth: number }
   | {
       type: 'CRAWL_RESULTS';
@@ -21,7 +27,13 @@ export type RuntimeMessage =
       metrics: ScanState['metrics'];
       analyzerErrors: string[];
     }
-  | { type: 'NETWORK_RECORD'; tabId: number; record: NetworkRecord }
+  | {
+      type: 'NETWORK_RECORD';
+      tabId: number;
+      record: NetworkRecord;
+      source?: 'devtools' | 'debugger';
+    }
+  | { type: 'PERFORMANCE_UPDATE'; url: string; snapshot: WebVitalsSnapshot }
   | { type: 'RESET_SCAN'; tabId: number; url: string }
   | { type: 'HIGHLIGHT_ELEMENT'; tabId: number; selector: string }
   | { type: 'SPA_NAVIGATION'; url: string };
@@ -34,8 +46,17 @@ export interface TabContext {
   supported: boolean;
   permissionGranted: boolean;
   cookiePermissionGranted: boolean;
+  advancedBuildAvailable: boolean;
+  advancedCaptureActive: boolean;
 }
 
 export type RuntimeResponse =
-  | { ok: true; context?: TabContext; state?: ScanState; message?: string }
+  | {
+      ok: true;
+      context?: TabContext;
+      state?: ScanState;
+      settings?: RuleSettings;
+      crawlPreview?: CrawlPreview;
+      message?: string;
+    }
   | { ok: false; error: string };

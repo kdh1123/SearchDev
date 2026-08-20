@@ -55,6 +55,9 @@ npm run typecheck
 npm run lint
 npm test
 npm run build
+npm run build:advanced # 선택형 로컬 고급 빌드(debugger 권한 포함)
+npm run package        # artifacts/에 일반 배포용 안전 ZIP 생성
+npm run package:advanced # artifacts/에 고급 로컬 빌드 ZIP 생성
 ```
 
 ## Load in Chrome
@@ -147,11 +150,20 @@ It has limited ability to establish CORS exploitability, authentication/authoriz
 
 A scan with no findings is not proof of security or compliance. Confirmed means the browser observation is confirmed (for example, an HTTP 500), not that an exploitable vulnerability is confirmed.
 
-## Next improvements
+## Implemented advanced improvements
 
-- IndexedDB-backed very-large capture sessions and a virtualized network grid
-- Optional advanced local build using `chrome.debugger`, isolated from the standard manifest
-- AST/worker-based JavaScript flow analysis with framework-aware sanitization models
-- Same-origin iframe aggregation and shadow-root traversal with explicit performance budgets
-- Configurable rule thresholds, suppressions, baselines, and SARIF export
-- Dedicated redirect-chain visualization and Core Web Vitals lifecycle tracking
+- IndexedDB-backed capture recovery with a virtualized network grid for sessions up to 50,000 records
+- A separate optional `build:advanced` manifest that contains `chrome.debugger`; the standard build remains least-privilege
+- Acorn AST analysis in a Web Worker with DOMPurify, Angular, Trusted Types, and encoding sanitizer models
+- Same-origin iframe aggregation and open shadow-root traversal with configurable node, depth, count, and time budgets
+- Configurable network/DOM thresholds, rule suppressions, baselines, and SARIF 2.1.0 export
+- Redirect-chain inspection and lifecycle snapshots for LCP, CLS, and INP
+- Korean-first popup and DevTools UI, plain-language finding explanations, glossary tooltips, and compact important notices
+
+The advanced build is for local, explicitly authorized diagnostics only. It is packaged separately so the standard extension never requests the powerful `debugger` permission.
+
+## Safe deployment packages
+
+`npm run package` and `npm run package:advanced` rebuild the extension, validate an explicit `dist` allowlist, reject symlinks and sensitive file types, and ZIP only the validated extension output. Repository metadata, `node_modules`, private keys, certificates, environment files, source maps, and unrelated build outputs are never copied into the archive. Do not ZIP the repository root for deployment.
+
+Pushes and pull requests run locked dependency installation, TypeScript, ESLint, unit tests, the standard build, the Advanced build, and safe-package verification through GitHub Actions.

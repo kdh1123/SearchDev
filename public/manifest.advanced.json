@@ -1,0 +1,17 @@
+{
+  "manifest_version": 3,
+  "name": "SearchDev 고급 로컬 빌드",
+  "version": "1.0.0",
+  "description": "사용자가 허용한 사이트를 로컬에서 자세히 진단하는 선택형 고급 빌드입니다.",
+  "minimum_chrome_version": "116",
+  "permissions": ["activeTab", "scripting", "storage", "debugger"],
+  "optional_host_permissions": ["http://*/*", "https://*/*"],
+  "optional_permissions": ["cookies"],
+  "background": { "service_worker": "assets/background.js" },
+  "action": { "default_popup": "popup.html", "default_title": "SearchDev" },
+  "devtools_page": "devtools.html",
+  "web_accessible_resources": [
+    { "resources": ["assets/javascript-worker.js"], "matches": ["http://*/*", "https://*/*"] }
+  ],
+  "content_security_policy": { "extension_pages": "script-src 'self'; object-src 'self'" }
+}

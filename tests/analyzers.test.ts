@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { analyzeDom } from '../src/analyzers/dom';
-import { analyzeDocumentHeaders } from '../src/analyzers/headers';
+import { analyzeCors, analyzeDocumentHeaders } from '../src/analyzers/headers';
 import { analyzeJavaScript } from '../src/analyzers/javascript';
 import { analyzeNetworkRecord } from '../src/analyzers/network';
 import type { NetworkRecord } from '../src/types/finding';
@@ -42,6 +42,18 @@ describe('analyzers', () => {
       'https://example.test',
     );
     expect(weak.some((finding) => finding.ruleId === 'headers.weak-csp')).toBe(true);
+  });
+  it('reports only clearly risky browser-observable CORS combinations', () => {
+    expect(analyzeCors({ 'access-control-allow-origin': '*' }, 'https://example.test')).toEqual([]);
+    expect(
+      analyzeCors(
+        {
+          'access-control-allow-origin': '*',
+          'access-control-allow-credentials': 'true',
+        },
+        'https://example.test',
+      ).some((finding) => finding.ruleId === 'headers.potential-cors'),
+    ).toBe(true);
   });
   it('finds HTTP failures, slow and duplicate requests', () => {
     const record: NetworkRecord = {

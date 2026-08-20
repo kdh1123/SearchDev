@@ -1,8 +1,16 @@
 node_modules/
 dist/
+artifacts/
 coverage/
 playwright-report/
 test-results/
 .DS_Store
 *.crx
 *.pem
+*.key
+*.p12
+*.pfx
+*.zip
+.env
+.env.*
+!.env.example

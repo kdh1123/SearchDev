@@ -85,22 +85,15 @@ export function analyzeCors(headers: Record<string, string>, url: string): Findi
   const allowOrigin = lower['access-control-allow-origin'];
   const credentials = lower['access-control-allow-credentials']?.toLowerCase() === 'true';
   if (!allowOrigin) return [];
-  const vary = lower.vary?.toLowerCase() ?? '';
-  if (
-    allowOrigin !== '*' &&
-    (!credentials ||
-      vary
-        .split(',')
-        .map((v) => v.trim())
-        .includes('origin'))
-  )
-    return [];
+  const unsafeWildcard = allowOrigin === '*' && credentials;
+  const unsafeNullOrigin = allowOrigin === 'null';
+  if (!unsafeWildcard && !unsafeNullOrigin) return [];
   return [
     createFinding({
       ruleId: 'headers.potential-cors',
       title: 'Potential CORS misconfiguration',
       description:
-        'The observed CORS response combines a broad/dynamic origin policy with credentials or lacks Vary: Origin.',
+        'The observed CORS response uses a wildcard with credentials or explicitly trusts the null origin.',
       whyItMatters:
         'Incorrect origin reflection or cache variation can expose cross-origin response data, but exploitability was not tested.',
       category: 'Security',
@@ -109,7 +102,7 @@ export function analyzeCors(headers: Record<string, string>, url: string): Findi
       url,
       origin: new URL(url).origin,
       evidence: {
-        summary: `Access-Control-Allow-Origin: ${allowOrigin}; credentials: ${credentials}; Vary: ${lower.vary ?? '(absent)'}`,
+        summary: `Access-Control-Allow-Origin: ${allowOrigin}; credentials: ${credentials}`,
       },
       recommendation:
         'Allow only trusted origins, validate exact origins, and send Vary: Origin for dynamic policies.',

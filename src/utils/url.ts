@@ -19,6 +19,7 @@ export function normalizeUrl(raw: string, base?: string): string | null {
 
 const destructiveTerms =
   /(?:^|[-_/.\s])(logout|signout|delete|remove|destroy|unsubscribe|checkout|purchase|payment|reset|revoke)(?:$|[-_/?#=&\s])/i;
+const destructiveKoreanTerms = /삭제|탈퇴|결제|구매|로그아웃|해지|취소|주문|승인/;
 
 export function isDangerousNavigation(raw: string, context = ''): boolean {
   let decoded = raw;
@@ -27,7 +28,8 @@ export function isDangerousNavigation(raw: string, context = ''): boolean {
   } catch {
     /* retain malformed input */
   }
-  return destructiveTerms.test(`${decoded} ${context}`);
+  const candidate = `${decoded} ${context}`;
+  return destructiveTerms.test(candidate) || destructiveKoreanTerms.test(candidate);
 }
 
 export function sameOrigin(raw: string, origin: string): boolean {

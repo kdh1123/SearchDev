@@ -9,6 +9,36 @@ export interface CrawlResult {
   errors: string[];
 }
 
+export interface CrawlPreview {
+  included: string[];
+  excluded: Array<{ url: string; reason: string }>;
+}
+
+export function previewSameOriginLinks(
+  document: Document,
+  startUrl: string,
+  maxUrls = 30,
+): CrawlPreview {
+  const origin = new URL(startUrl).origin;
+  const included = new Set<string>([redactUrl(normalizeUrl(startUrl) ?? startUrl)]);
+  const excluded = new Map<string, string>();
+  for (const anchor of document.querySelectorAll('a[href]')) {
+    const raw = anchor.getAttribute('href') ?? '';
+    const context = `${anchor.textContent ?? ''} ${anchor.getAttribute('aria-label') ?? ''} ${anchor.getAttribute('rel') ?? ''}`;
+    const normalized = normalizeUrl(raw, startUrl);
+    const displayUrl = redactUrl(normalized ?? raw).slice(0, 2_000);
+    if (!normalized) excluded.set(displayUrl || '(빈 주소)', '웹페이지 주소가 아님');
+    else if (!sameOrigin(normalized, origin)) excluded.set(displayUrl, '현재 사이트 범위 밖');
+    else if (isDangerousNavigation(normalized, context))
+      excluded.set(displayUrl, '삭제·결제 등 상태 변경 가능성');
+    else if (included.size < maxUrls) included.add(redactUrl(normalized));
+  }
+  return {
+    included: [...included].slice(0, maxUrls),
+    excluded: [...excluded].slice(0, 100).map(([url, reason]) => ({ url, reason })),
+  };
+}
+
 export async function crawlSameOrigin(
   startUrl: string,
   options: { maxPages: number; maxDepth: number; signal: AbortSignal; delayMs?: number },
@@ -36,7 +66,7 @@ export async function crawlSameOrigin(
       const response = await fetch(next.url, {
         method: 'GET',
         credentials: 'same-origin',
-        redirect: 'follow',
+        redirect: 'manual',
         signal: options.signal,
         headers: { Accept: 'text/html,application/xhtml+xml' },
       });

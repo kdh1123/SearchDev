@@ -1,6 +1,8 @@
 import { createFinding } from '../core/findings';
 import type { Finding, NetworkRecord } from '../types/finding';
 import { analyzeCors, analyzeDocumentHeaders } from './headers';
+import { defaultRuleSettings } from '../core/settings';
+import type { RuleSettings } from '../types/finding';
 
 function networkFinding(
   record: NetworkRecord,
@@ -41,6 +43,7 @@ export function analyzeNetworkRecord(
   record: NetworkRecord,
   pageUrl: string,
   prior: NetworkRecord[] = [],
+  settings: RuleSettings = defaultRuleSettings,
 ): Finding[] {
   const findings: Finding[] = [];
   const refs = ['https://developer.mozilla.org/en-US/docs/Web/HTTP/Status'];
@@ -105,7 +108,7 @@ export function analyzeNetworkRecord(
         `${record.method} completed without a response status`,
       ),
     );
-  if (record.duration > 2000)
+  if (record.duration > settings.slowRequestMs)
     findings.push(
       networkFinding(
         record,
@@ -116,7 +119,7 @@ export function analyzeNetworkRecord(
           description: 'The observed request exceeded the conservative two-second threshold.',
           whyItMatters: 'Slow critical requests delay interactivity and user-visible content.',
           category: 'Performance',
-          severity: record.duration > 5000 ? 'Medium' : 'Low',
+          severity: record.duration > settings.verySlowRequestMs ? 'Medium' : 'Low',
           confidence: 'Confirmed',
           recommendation:
             'Profile server time, connection setup, payload, and dependency ordering.',
@@ -127,10 +130,10 @@ export function analyzeNetworkRecord(
     );
   const size = Math.max(record.transferSize, record.resourceSize);
   const threshold = record.mimeType.includes('javascript')
-    ? 500_000
+    ? settings.largeScriptBytes
     : record.mimeType.startsWith('image/')
-      ? 1_000_000
-      : 2_000_000;
+      ? settings.largeImageBytes
+      : settings.largeOtherBytes;
   if (size > threshold)
     findings.push(
       networkFinding(

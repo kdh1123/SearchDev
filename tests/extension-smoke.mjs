@@ -25,7 +25,11 @@ try {
   await page.goto(`chrome-extension://${extensionId}/popup.html`);
   const heading = await page.locator('h1').textContent();
   if (heading !== 'SearchDev') throw new Error(`Unexpected popup heading: ${heading}`);
-  console.log(`Loaded MV3 extension ${extensionId}; service worker and popup: OK`);
+  await page.goto(`chrome-extension://${extensionId}/results.html`);
+  const resultsHeading = await page.locator('h1').textContent();
+  if (resultsHeading !== 'SearchDev 검사 결과')
+    throw new Error(`Unexpected results heading: ${resultsHeading}`);
+  console.log(`Loaded MV3 extension ${extensionId}; service worker, popup, and results page: OK`);
 } finally {
   await context?.close();
   await rm(profilePath, { recursive: true, force: true });

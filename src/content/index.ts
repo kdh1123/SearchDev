@@ -1,11 +1,15 @@
-import { analyzeDom } from '../analyzers/dom';
+import { analyzeDomDeep } from '../analyzers/dom';
 import { analyzeJavaScript } from '../analyzers/javascript';
-import { capturePerformance } from '../analyzers/performance';
+import { analyzeJavaScriptAst } from '../analyzers/javascriptAst';
+import { capturePerformance, createWebVitalsTracker } from '../analyzers/performance';
 import { analyzeStorage } from '../analyzers/storage';
 import { createFinding, mergeFindings } from '../core/findings';
-import { crawlSameOrigin } from '../crawler/sameOriginCrawler';
+import { crawlSameOrigin, previewSameOriginLinks } from '../crawler/sameOriginCrawler';
 import { isRuntimeMessage } from '../messaging/validation';
 import type { Finding } from '../types/finding';
+import type { RuleSettings } from '../types/finding';
+import { defaultRuleSettings } from '../core/settings';
+import type { RuntimeResponse } from '../types/messages';
 
 declare global {
   interface Window {
@@ -118,14 +122,65 @@ async function scanScripts(): Promise<Finding[]> {
         /* Network diagnostics already report unavailable scripts. */
       }
     }
-    if (source) findings.push(...analyzeJavaScript(source, file, location.href));
+    if (source) {
+      findings.push(...analyzeJavaScript(source, file, location.href));
+      findings.push(...(await analyzeScriptInWorker(source, file)));
+    }
   }
   return findings;
+}
+
+let workerSource: Promise<string> | undefined;
+
+async function analyzeScriptInWorker(source: string, file: string): Promise<Finding[]> {
+  let objectUrl: string | undefined;
+  let worker: Worker | undefined;
+  const id = crypto.randomUUID();
+  try {
+    workerSource ??= fetch(chrome.runtime.getURL('assets/javascript-worker.js')).then(
+      async (response) => {
+        if (!response.ok) throw new Error(`Worker 파일을 읽지 못했습니다 (${response.status}).`);
+        return response.text();
+      },
+    );
+    const bundledSource = await workerSource;
+    objectUrl = URL.createObjectURL(new Blob([bundledSource], { type: 'text/javascript' }));
+    worker = new Worker(objectUrl);
+    const result = await new Promise<Finding[] | undefined>((resolve) => {
+      const timer = window.setTimeout(() => resolve(undefined), 2_000);
+      worker?.addEventListener('message', (event: MessageEvent) => {
+        const result = event.data as { id?: string; findings?: Finding[] };
+        if (result.id !== id) return;
+        window.clearTimeout(timer);
+        resolve(result.findings ?? []);
+      });
+      worker?.postMessage({ id, source, file, pageUrl: location.href });
+    });
+    return result ?? analyzeAstFallback(source, file);
+  } catch {
+    // Worker를 사용할 수 없는 페이지에서는 작은 파일만 메인 스레드에서 분석합니다.
+    workerSource = undefined;
+    return analyzeAstFallback(source, file);
+  } finally {
+    worker?.terminate();
+    if (objectUrl) URL.revokeObjectURL(objectUrl);
+  }
+}
+
+function analyzeAstFallback(source: string, file: string): Finding[] {
+  return source.length <= 250_000 ? analyzeJavaScriptAst(source, file, location.href) : [];
+}
+
+async function ruleSettings(): Promise<RuleSettings> {
+  const response = (await chrome.runtime.sendMessage({ type: 'GET_SETTINGS' })) as RuntimeResponse;
+  return response.ok && response.settings ? response.settings : defaultRuleSettings;
 }
 
 async function runScan(): Promise<void> {
   const errors: string[] = [];
   let findings = [...runtimeFindings];
+  const settings = await ruleSettings();
+  let pagesScanned = 1;
   const safe = async (
     name: string,
     analyzer: () => Finding[] | Promise<Finding[]>,
@@ -134,22 +189,27 @@ async function runScan(): Promise<void> {
       findings = mergeFindings(findings, await analyzer());
     } catch (error) {
       errors.push(
-        `${name} analyzer failed: ${error instanceof Error ? error.message : 'unknown error'}`,
+        `${name} 분석 실패: ${error instanceof Error ? error.message : '알 수 없는 오류'}`,
       );
     }
   };
-  await safe('DOM', () => analyzeDom(document, location.href));
-  await safe('Storage', () => [
+  await safe('화면 구조', () => {
+    const result = analyzeDomDeep(document, location.href, settings);
+    pagesScanned += result.sameOriginFrames;
+    errors.push(...result.warnings);
+    return result.findings;
+  });
+  await safe('브라우저 저장소', () => [
     ...analyzeStorage(localStorage, 'localStorage', location.href),
     ...analyzeStorage(sessionStorage, 'sessionStorage', location.href),
   ]);
-  await safe('JavaScript', scanScripts);
+  await safe('자바스크립트', scanScripts);
   await chrome.runtime.sendMessage({
     type: 'CONTENT_RESULTS',
     url: location.href,
     findings,
     metrics: {
-      pagesScanned: 1,
+      pagesScanned,
       httpRequests: 0,
       errors: findings.filter((f) => f.category === 'Errors').length,
       warnings: findings.filter((f) => f.severity !== 'Info').length,
@@ -160,13 +220,31 @@ async function runScan(): Promise<void> {
 }
 
 installRuntimeCapture();
+createWebVitalsTracker((snapshot, final) => {
+  void chrome.runtime.sendMessage({
+    type: 'PERFORMANCE_UPDATE',
+    url: location.href,
+    snapshot: {
+      observedAt: Date.now(),
+      visibility: document.visibilityState,
+      final,
+      fcp: snapshot.fcp,
+      lcp: snapshot.lcp,
+      cls: snapshot.cls,
+      inp: snapshot.inp,
+    },
+  });
+});
 chrome.runtime.onMessage.addListener((message: unknown, _sender, sendResponse) => {
   if (!isRuntimeMessage(message)) return false;
   if (message.type === 'START_SCAN')
     void runScan()
       .then(() => sendResponse({ ok: true }))
       .catch((error: unknown) =>
-        sendResponse({ ok: false, error: error instanceof Error ? error.message : 'Scan failed' }),
+        sendResponse({
+          ok: false,
+          error: error instanceof Error ? error.message : '화면 검사에 실패했습니다.',
+        }),
       );
   if (message.type === 'START_CRAWL') {
     crawlController?.abort();
@@ -189,9 +267,15 @@ chrome.runtime.onMessage.addListener((message: unknown, _sender, sendResponse) =
       .catch((error: unknown) =>
         sendResponse({
           ok: false,
-          error: error instanceof Error ? error.message : 'Crawler failed',
+          error: error instanceof Error ? error.message : '사이트 내부 탐색에 실패했습니다.',
         }),
       );
+  }
+  if (message.type === 'PREVIEW_CRAWL') {
+    sendResponse({
+      ok: true,
+      crawlPreview: previewSameOriginLinks(document, message.url, message.maxPages),
+    });
   }
   if (message.type === 'STOP_SCAN') {
     crawlController?.abort();
@@ -200,7 +284,7 @@ chrome.runtime.onMessage.addListener((message: unknown, _sender, sendResponse) =
   if (message.type === 'HIGHLIGHT_ELEMENT') {
     const element = document.querySelector(message.selector) as HTMLElement | null;
     if (!element) {
-      sendResponse({ ok: false, error: 'Element no longer exists' });
+      sendResponse({ ok: false, error: '해당 화면 요소가 더 이상 존재하지 않습니다.' });
       return false;
     }
     const previous = element.style.outline;
@@ -209,7 +293,7 @@ chrome.runtime.onMessage.addListener((message: unknown, _sender, sendResponse) =
     setTimeout(() => {
       element.style.outline = previous;
     }, 2000);
-    sendResponse({ ok: true, message: 'Element highlighted' });
+    sendResponse({ ok: true, message: '화면에서 해당 요소를 표시했습니다.' });
   }
   return message.type === 'START_SCAN' || message.type === 'START_CRAWL';
 });

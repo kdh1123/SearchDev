@@ -1,0 +1,124 @@
+<!doctype html>
+<html lang="ko">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>SearchDev 화면 미리보기</title>
+  </head>
+  <body>
+    <div id="root"></div>
+    <script>
+      const now = Date.now();
+      const finding = {
+        id: 'network.http-error:preview',
+        fingerprint: 'preview',
+        ruleId: 'network.http-error',
+        title: 'HTTP 500 response',
+        description: 'A request returned an HTTP error status.',
+        whyItMatters: 'Failed requests can break page behavior.',
+        category: 'Network',
+        severity: 'High',
+        confidence: 'Confirmed',
+        status: 'open',
+        url: 'https://example.test/api',
+        origin: 'https://example.test',
+        evidence: { summary: 'GET 요청이 500 오류를 반환했습니다.' },
+        recommendation: 'Check the server logs.',
+        references: [],
+        timestamp: now,
+        occurrences: 1,
+      };
+      const records = Array.from({ length: 2000 }, (_, index) => ({
+        requestId: String(index),
+        url: `https://example.test/assets/file-${index}.js`,
+        method: 'GET',
+        status: index % 61 === 0 ? 500 : 200,
+        statusText: 'OK',
+        mimeType: 'application/javascript',
+        startedAt: now + index,
+        duration: 20 + (index % 300),
+        transferSize: 12000,
+        resourceSize: 18000,
+        fromCache: false,
+        requestHeaders: {},
+        responseHeaders: {},
+        redirectUrl: index === 4 ? 'https://example.test/home' : undefined,
+      }));
+      const state = {
+        tabId: 1,
+        targetUrl: 'https://example.test',
+        origin: 'https://example.test',
+        phase: 'Completed',
+        findings: [finding],
+        networkRecords: records,
+        analyzerErrors: [],
+        metrics: {
+          pagesScanned: 2,
+          httpRequests: records.length,
+          errors: 1,
+          warnings: 1,
+          startedAt: now - 4200,
+          completedAt: now,
+          navigation: { fcp: 620, lcp: 1250, cls: 0.03, inp: 90 },
+          webVitalsHistory: [
+            {
+              observedAt: now - 2000,
+              visibility: 'visible',
+              final: false,
+              lcp: 1250,
+              cls: 0.03,
+              inp: 90,
+            },
+          ],
+        },
+      };
+      const settings = {
+        scanPreset: 'standard',
+        slowRequestMs: 2000,
+        verySlowRequestMs: 5000,
+        largeScriptBytes: 500000,
+        largeImageBytes: 1000000,
+        largeOtherBytes: 2000000,
+        maxDomNodes: 25000,
+        maxDomDepth: 80,
+        maxShadowRoots: 100,
+        maxSameOriginFrames: 20,
+        domTimeBudgetMs: 1500,
+        suppressedRuleIds: [],
+        baselineFingerprints: [],
+      };
+      const listeners = { addListener() {}, removeListener() {} };
+      globalThis.chrome = {
+        devtools: {
+          inspectedWindow: { tabId: 1, reload() {} },
+          network: { onNavigated: listeners },
+        },
+        permissions: { request: async () => true },
+        runtime: {
+          sendMessage: async (message) => {
+            if (message.type === 'GET_TAB_CONTEXT')
+              return {
+                ok: true,
+                context: {
+                  tabId: 1,
+                  title: '예시 사이트',
+                  url: 'https://example.test',
+                  origin: 'https://example.test',
+                  supported: true,
+                  permissionGranted: true,
+                  cookiePermissionGranted: false,
+                  advancedBuildAvailable: false,
+                  advancedCaptureActive: false,
+                },
+              };
+            if (message.type === 'GET_STATE') return { ok: true, state };
+            if (message.type === 'GET_SETTINGS') return { ok: true, settings };
+            if (message.type === 'UPDATE_SETTINGS') return { ok: true, settings: message.settings };
+            return { ok: true, state };
+          },
+        },
+      };
+    </script>
+    <script type="module" src="/src/panel/main.tsx"></script>
+  </body>
+</html>

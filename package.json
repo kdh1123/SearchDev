@@ -6,6 +6,9 @@
   "scripts": {
     "dev": "vite",
     "build": "node scripts/build.mjs",
+    "build:advanced": "node scripts/build.mjs --advanced",
+    "package": "node scripts/package.mjs",
+    "package:advanced": "node scripts/package.mjs --advanced",
     "typecheck": "tsc --noEmit",
     "lint": "eslint . --max-warnings=0",
     "format": "prettier --write .",
@@ -16,6 +19,7 @@
     "test:extension": "node tests/extension-smoke.mjs"
   },
   "dependencies": {
+    "acorn": "^8.18.0",
     "react": "latest",
     "react-dom": "latest"
   },

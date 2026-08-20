@@ -22,6 +22,8 @@ describe('core utilities', () => {
   it('excludes dangerous crawler navigation with context', () => {
     expect(isDangerousNavigation('https://example.test/account/delete')).toBe(true);
     expect(isDangerousNavigation('/action', 'Unsubscribe now')).toBe(true);
+    expect(isDangerousNavigation('/member/탈퇴')).toBe(true);
+    expect(isDangerousNavigation('/action', '결제 승인')).toBe(true);
     expect(isDangerousNavigation('/products', 'Browse products')).toBe(false);
   });
   it('redacts secrets in headers, URLs, and values', () => {

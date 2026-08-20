@@ -32,6 +32,7 @@ chrome.devtools.network.onRequestFinished.addListener((entry) => {
     fromCache: Reflect.get(entry.response, '_fromCache') === true,
     requestHeaders,
     responseHeaders,
+    redirectUrl: entry.response.redirectURL ? redactUrl(entry.response.redirectURL) : undefined,
   };
-  void chrome.runtime.sendMessage({ type: 'NETWORK_RECORD', tabId, record });
+  void chrome.runtime.sendMessage({ type: 'NETWORK_RECORD', tabId, record, source: 'devtools' });
 });

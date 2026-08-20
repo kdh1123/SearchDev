@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { crawlSameOrigin } from '../src/crawler/sameOriginCrawler';
+import { crawlSameOrigin, previewSameOriginLinks } from '../src/crawler/sameOriginCrawler';
 
 describe('same-origin crawler', () => {
   afterEach(() => vi.unstubAllGlobals());
@@ -20,8 +20,28 @@ describe('same-origin crawler', () => {
     });
     expect(result.pagesScanned).toBe(2);
     expect(fetchMock).toHaveBeenCalledTimes(2);
+    expect(fetchMock).toHaveBeenCalledWith(
+      expect.any(String),
+      expect.objectContaining({ method: 'GET', redirect: 'manual' }),
+    );
     expect(
       fetchMock.mock.calls.map(([url]) => String(url)).some((url) => url.includes('delete')),
     ).toBe(false);
+  });
+
+  it('previews included and excluded links without making requests', () => {
+    document.body.innerHTML = `
+      <a href="/about">소개</a>
+      <a href="/account/탈퇴">회원 탈퇴</a>
+      <a href="https://other.test/path">외부</a>
+    `;
+    const preview = previewSameOriginLinks(document, 'https://example.test/', 30);
+    expect(preview.included).toContain('https://example.test/about');
+    expect(preview.excluded).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({ reason: '삭제·결제 등 상태 변경 가능성' }),
+        expect.objectContaining({ reason: '현재 사이트 범위 밖' }),
+      ]),
+    );
   });
 });

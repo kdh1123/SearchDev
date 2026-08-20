@@ -4,9 +4,17 @@ import { build as viteBuild } from 'vite';
 
 await rm('dist', { recursive: true, force: true });
 await mkdir('dist/assets', { recursive: true });
-await copyFile('public/manifest.json', 'dist/manifest.json');
+const advanced = process.argv.includes('--advanced');
+await copyFile(
+  advanced ? 'public/manifest.advanced.json' : 'public/manifest.json',
+  'dist/manifest.json',
+);
 await esbuild({
-  entryPoints: { background: 'src/background/index.ts', content: 'src/content/index.ts' },
+  entryPoints: {
+    background: 'src/background/index.ts',
+    content: 'src/content/index.ts',
+    'javascript-worker': 'src/workers/javascriptAnalyzer.worker.ts',
+  },
   outdir: 'dist/assets',
   bundle: true,
   format: 'iife',

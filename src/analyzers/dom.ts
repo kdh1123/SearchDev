@@ -1,6 +1,8 @@
 import { createFinding, type FindingInput } from '../core/findings';
 import type { Finding } from '../types/finding';
 import { redactUrl } from '../utils/redact';
+import { defaultRuleSettings } from '../core/settings';
+import type { RuleSettings } from '../types/finding';
 
 function selectorFor(element: Element): string {
   if (element.id) return `#${CSS.escape(element.id)}`;
@@ -58,7 +60,11 @@ const refs = [
   'https://www.w3.org/WAI/WCAG22/quickref/',
 ];
 
-export function analyzeDom(document: Document, url: string): Finding[] {
+export function analyzeDom(
+  document: Document | ShadowRoot,
+  url: string,
+  settings: RuleSettings = defaultRuleSettings,
+): Finding[] {
   const findings: Finding[] = [];
   const ids = new Map<string, Element[]>();
   for (const element of document.querySelectorAll('[id]')) {
@@ -347,16 +353,17 @@ export function analyzeDom(document: Document, url: string): Finding[] {
     }
   }
 
-  const nodeCount = document.getElementsByTagName('*').length;
-  if (nodeCount > 1500 && document.body)
+  const nodeCount = document.querySelectorAll('*').length;
+  const rootElement = document instanceof Document ? document.body : document.host;
+  if (nodeCount > settings.maxDomNodes && rootElement)
     findings.push(
-      item(document.body, url, {
+      item(rootElement, url, {
         ruleId: 'performance.dom-size',
         title: 'Large DOM',
         description: 'The document contains a high number of elements.',
         whyItMatters: 'Large DOMs increase style, layout, and memory costs.',
         category: 'Performance',
-        severity: nodeCount > 3000 ? 'Medium' : 'Low',
+        severity: nodeCount > settings.maxDomNodes * 2 ? 'Medium' : 'Low',
         confidence: 'Likely',
         recommendation: 'Render only visible/needed content and virtualize long collections.',
         references: refs,
@@ -374,9 +381,9 @@ export function analyzeDom(document: Document, url: string): Finding[] {
     }
     maxDepth = Math.max(maxDepth, depth);
   }
-  if (maxDepth > 32 && document.body)
+  if (maxDepth > settings.maxDomDepth && rootElement)
     findings.push(
-      item(document.body, url, {
+      item(rootElement, url, {
         ruleId: 'performance.dom-depth',
         title: 'Deep DOM nesting',
         description: 'The document contains a deeply nested element path.',
@@ -392,4 +399,64 @@ export function analyzeDom(document: Document, url: string): Finding[] {
     );
 
   return findings;
+}
+
+export interface DeepDomAnalysis {
+  findings: Finding[];
+  sameOriginFrames: number;
+  shadowRoots: number;
+  inspectedNodes: number;
+  warnings: string[];
+}
+
+export function analyzeDomDeep(
+  rootDocument: Document,
+  url: string,
+  settings: RuleSettings = defaultRuleSettings,
+): DeepDomAnalysis {
+  const startedAt = performance.now();
+  const queue: Array<Document | ShadowRoot> = [rootDocument];
+  const visited = new Set<Document | ShadowRoot>();
+  const findings: Finding[] = [];
+  const warnings: string[] = [];
+  let sameOriginFrames = 0;
+  let shadowRoots = 0;
+  let inspectedNodes = 0;
+  while (queue.length) {
+    if (performance.now() - startedAt > settings.domTimeBudgetMs) {
+      warnings.push(
+        `DOM 탐색이 ${settings.domTimeBudgetMs}ms 성능 예산에 도달해 안전하게 중단되었습니다.`,
+      );
+      break;
+    }
+    const root = queue.shift();
+    if (!root || visited.has(root)) continue;
+    visited.add(root);
+    const elements = [...root.querySelectorAll('*')];
+    inspectedNodes += elements.length;
+    findings.push(...analyzeDom(root, url, settings));
+    for (const element of elements) {
+      const shadow = element.shadowRoot;
+      if (shadow && shadowRoots < settings.maxShadowRoots) {
+        shadowRoots += 1;
+        queue.push(shadow);
+      }
+      if (element instanceof HTMLIFrameElement && sameOriginFrames < settings.maxSameOriginFrames) {
+        try {
+          const child = element.contentDocument;
+          if (child?.location.origin === location.origin) {
+            sameOriginFrames += 1;
+            queue.push(child);
+          }
+        } catch {
+          // 다른 출처 iframe은 브라우저 보안 경계 때문에 읽지 않습니다.
+        }
+      }
+    }
+  }
+  if (shadowRoots >= settings.maxShadowRoots && settings.maxShadowRoots > 0)
+    warnings.push(`섀도우 루트 탐색 한도(${settings.maxShadowRoots}개)에 도달했습니다.`);
+  if (sameOriginFrames >= settings.maxSameOriginFrames && settings.maxSameOriginFrames > 0)
+    warnings.push(`동일 출처 iframe 탐색 한도(${settings.maxSameOriginFrames}개)에 도달했습니다.`);
+  return { findings, sameOriginFrames, shadowRoots, inspectedNodes, warnings };
 }
