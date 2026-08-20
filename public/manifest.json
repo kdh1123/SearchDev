@@ -1,0 +1,14 @@
+{
+  "manifest_version": 3,
+  "name": "SearchDev",
+  "version": "1.0.0",
+  "description": "Local-first web diagnostics for sites you own or are authorized to test.",
+  "minimum_chrome_version": "116",
+  "permissions": ["activeTab", "scripting", "storage"],
+  "optional_host_permissions": ["http://*/*", "https://*/*"],
+  "optional_permissions": ["cookies"],
+  "background": { "service_worker": "assets/background.js" },
+  "action": { "default_popup": "popup.html", "default_title": "SearchDev" },
+  "devtools_page": "devtools.html",
+  "content_security_policy": { "extension_pages": "script-src 'self'; object-src 'self'" }
+}

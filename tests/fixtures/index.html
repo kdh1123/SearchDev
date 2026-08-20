@@ -1,0 +1,20 @@
+<!doctype html>
+<html>
+  <head>
+    <meta charset="utf-8" />
+    <title>SearchDev fixture</title>
+  </head>
+  <body>
+    <h1>Fixture</h1>
+    <h3>Skipped heading</h3>
+    <img src="/missing.png" />
+    <div id="duplicate"></div>
+    <span id="duplicate"></span> <button></button><input /><a href="#">Empty link</a
+    ><a href="/account/delete">Dangerous crawler link</a>
+    <script>
+      Promise.reject(new Error('fixture rejection'));
+      const q = location.search;
+      document.body.innerHTML += q;
+    </script>
+  </body>
+</html>

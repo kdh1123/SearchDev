@@ -1,0 +1,41 @@
+import type { Finding, NetworkRecord, ScanState } from './finding';
+
+export type RuntimeMessage =
+  | { type: 'GET_TAB_CONTEXT'; tabId?: number }
+  | { type: 'GET_STATE'; tabId: number }
+  | { type: 'START_SCAN'; tabId: number; url: string }
+  | { type: 'START_CRAWL'; tabId: number; url: string; maxPages: number; maxDepth: number }
+  | {
+      type: 'CRAWL_RESULTS';
+      url: string;
+      findings: Finding[];
+      pagesScanned: number;
+      analyzerErrors: string[];
+    }
+  | { type: 'STOP_SCAN'; tabId: number }
+  | {
+      type: 'CONTENT_RESULTS';
+      tabId?: number;
+      url: string;
+      findings: Finding[];
+      metrics: ScanState['metrics'];
+      analyzerErrors: string[];
+    }
+  | { type: 'NETWORK_RECORD'; tabId: number; record: NetworkRecord }
+  | { type: 'RESET_SCAN'; tabId: number; url: string }
+  | { type: 'HIGHLIGHT_ELEMENT'; tabId: number; selector: string }
+  | { type: 'SPA_NAVIGATION'; url: string };
+
+export interface TabContext {
+  tabId?: number;
+  title: string;
+  url: string;
+  origin: string;
+  supported: boolean;
+  permissionGranted: boolean;
+  cookiePermissionGranted: boolean;
+}
+
+export type RuntimeResponse =
+  | { ok: true; context?: TabContext; state?: ScanState; message?: string }
+  | { ok: false; error: string };
