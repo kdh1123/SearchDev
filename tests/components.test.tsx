@@ -14,9 +14,33 @@ import {
 } from '../src/ui/components/FilterPresets';
 import { FindingRow } from '../src/panel/components/FindingRow';
 import { FindingDetail } from '../src/panel/components/FindingDetail';
+import { HistoryView } from '../src/panel/views/HistoryView';
 import { createFinding } from '../src/core/findings';
 import { emptyFilterState } from '../src/core/filters';
+import { issueKey } from '../src/core/history';
+import type { ScanHistoryEntry } from '../src/background/historyStore';
 import type { Finding } from '../src/types/finding';
+
+function historyEntry(overrides: Partial<ScanHistoryEntry>): ScanHistoryEntry {
+  return {
+    id: 'https://example.test 1',
+    origin: 'https://example.test',
+    targetUrl: 'https://example.test/',
+    startedAt: 1,
+    completedAt: 2,
+    durationMs: 1_000,
+    score: 80,
+    label: '주의',
+    pagesScanned: 1,
+    httpRequests: 0,
+    totalFindings: 0,
+    severityCounts: {},
+    categoryCounts: {},
+    fingerprints: [],
+    issueKeys: [],
+    ...overrides,
+  };
+}
 
 const mounted: Array<{ unmount: () => void }> = [];
 afterEach(() => {
@@ -366,5 +390,113 @@ describe('FindingDetail', () => {
     mounted.pop();
     const developer = detail({ viewMode: 'developer' });
     expect(developer.all<HTMLDetailsElement>('.drawer-technical')[0].open).toBe(true);
+  });
+});
+
+describe('HistoryView', () => {
+  const older = historyEntry({
+    id: 'old',
+    startedAt: 1_000,
+    score: 40,
+    label: '위험',
+    totalFindings: 3,
+    fingerprints: [finding.fingerprint],
+    issueKeys: [issueKey(finding)],
+  });
+  const newer = historyEntry({
+    id: 'new',
+    startedAt: 2_000,
+    score: 70,
+    label: '개선 필요',
+    totalFindings: 2,
+    fingerprints: [],
+    issueKeys: [],
+  });
+
+  function history(overrides: Partial<React.ComponentProps<typeof HistoryView>> = {}) {
+    return mount(
+      <HistoryView
+        origin="https://example.test"
+        history={[newer, older]}
+        loading={false}
+        findings={[finding]}
+        hasCurrentScan
+        onSelect={vi.fn()}
+        onDelete={vi.fn().mockResolvedValue(undefined)}
+        onRefresh={vi.fn()}
+        {...overrides}
+      />,
+    );
+  }
+
+  it('explains what is stored when there is no history yet', () => {
+    const view = history({ history: [] });
+    expect(view.findByText('아직 저장된 검사 기록이 없습니다')).toBeTruthy();
+    // 무엇을 저장하고 얼마나 보관하는지 반드시 알려 줍니다.
+    expect(view.container.textContent).toContain('지문');
+    expect(view.container.textContent).toContain('보관');
+    expect(view.container.textContent).toContain('저장하지 않습니다');
+  });
+
+  it('shows a loading state instead of an empty one while fetching', () => {
+    const view = history({ loading: true, history: [] });
+    expect(view.container.textContent).toContain('불러오는 중');
+    expect(view.findByText('아직 저장된 검사 기록이 없습니다')).toBeFalsy();
+  });
+
+  it('reports added, resolved, unchanged, moved, and recurring counts', () => {
+    const view = history();
+    const cards = view.all('.history-delta article');
+    expect(cards).toHaveLength(5);
+    const labels = cards.map((card) => card.textContent);
+    expect(labels.join(' ')).toContain('새로 생긴 문제');
+    expect(labels.join(' ')).toContain('위치가 바뀐 문제');
+    expect(labels.join(' ')).toContain('다시 나타난 문제');
+  });
+
+  it('marks a finding that disappeared and came back as recurring', () => {
+    const view = history();
+    // 최신 기록에는 없고 그 이전 기록에는 있던 문제이므로 재발로 잡혀야 합니다.
+    expect(view.all('.history-recurring')).toHaveLength(1);
+    expect(view.container.textContent).toContain('고쳤다가 되돌아온 문제');
+  });
+
+  it('lets the reader jump from a recurring item to its detail', () => {
+    const onSelect = vi.fn();
+    const view = history({ onSelect });
+    view.click(view.all('.history-recurring button')[0]);
+    expect(onSelect).toHaveBeenCalledWith(finding);
+  });
+
+  it('confirms before deleting and passes the right scope', () => {
+    const onDelete = vi.fn().mockResolvedValue(undefined);
+    const view = history({ onDelete });
+    view.click(view.findButton('이 사이트 기록 삭제'));
+    expect(view.all('[role="dialog"]')).toHaveLength(1);
+    expect(onDelete).not.toHaveBeenCalled();
+    view.click(view.findButton('삭제'));
+    expect(onDelete).toHaveBeenCalledWith('https://example.test');
+  });
+
+  it('deletes every origin when asked to', () => {
+    const onDelete = vi.fn().mockResolvedValue(undefined);
+    const view = history({ onDelete });
+    view.click(view.findButton('모든 사이트 기록 삭제'));
+    view.click(view.findButton('삭제'));
+    expect(onDelete).toHaveBeenCalledWith(undefined);
+  });
+
+  it('draws a labelled trend chart with one marker per scan', () => {
+    const view = history();
+    const chart = view.all('svg[role="img"]')[0];
+    expect(chart.getAttribute('aria-label')).toBe('점수 변화 그래프');
+    expect(view.all('.trend-point')).toHaveLength(2);
+    expect(view.container.textContent).toContain('30점 개선');
+  });
+
+  it('hides the comparison when there is no current scan to compare', () => {
+    const view = history({ hasCurrentScan: false, findings: [] });
+    expect(view.all('.history-compare')).toHaveLength(0);
+    expect(view.all('.history-list li')).toHaveLength(2);
   });
 });

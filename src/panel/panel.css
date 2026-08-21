@@ -1383,8 +1383,16 @@ kbd {
 .delta-resolved {
   border-left-color: var(--success);
 }
+.delta-moved {
+  border-left-color: var(--warning);
+}
 .delta-recurring {
   border-left-color: var(--danger);
+}
+.history-delta span {
+  display: inline-flex;
+  gap: 2px;
+  align-items: center;
 }
 .history-recurring,
 .history-added {

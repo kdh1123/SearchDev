@@ -138,7 +138,7 @@ export function HistoryView({
         <section className="card history-compare">
           <h2>
             지금 결과와 비교
-            <InfoHint text="선택한 과거 검사와 지금 결과를 지문으로 맞춰 봅니다. 지문은 규칙·주소·위치·근거를 합친 값입니다." />
+            <InfoHint text="선택한 과거 검사와 지금 결과를 맞춰 봅니다. 완전히 같으면 그대로, 화면 구조만 바뀌었으면 위치가 바뀐 문제, 같은 화면에 같은 규칙이 아예 없어졌으면 사라진 문제로 셉니다." />
           </h2>
           <label className="history-compare-select">
             비교 대상
@@ -167,9 +167,19 @@ export function HistoryView({
               <strong className="numeric">{formatCount(comparison.unchanged.length)}</strong>
               <span>그대로인 문제</span>
             </article>
+            <article className="delta-moved">
+              <strong className="numeric">{formatCount(comparison.moved.length)}</strong>
+              <span>
+                위치가 바뀐 문제
+                <InfoHint text="같은 화면의 같은 문제인데 요소 위치나 근거 문구만 달라진 항목입니다. 화면을 고쳐서 사라진 것이 아니므로 새 문제로도, 해결된 문제로도 세지 않습니다." />
+              </span>
+            </article>
             <article className="delta-recurring">
               <strong className="numeric">{formatCount(comparison.recurring.length)}</strong>
-              <span>다시 나타난 문제</span>
+              <span>
+                다시 나타난 문제
+                <InfoHint text="과거 검사에서 한 번 사라졌다가 지금 다시 발견된 문제입니다. 원인이 완전히 해결되지 않았을 가능성이 높습니다." />
+              </span>
             </article>
           </div>
           {comparison.recurring.length > 0 && (

@@ -5,11 +5,18 @@ import {
   summarizeScan,
   type ScanHistoryEntry,
 } from '../src/background/historyStore';
-import { compareWithScan, findRecurring, scoreTrend } from '../src/core/history';
+import { compareWithScan, findRecurring, issueKey, scoreTrend } from '../src/core/history';
+import { HISTORY_STORE, SESSION_STORE, upgradeSchema } from '../src/background/database';
 import { createFinding } from '../src/core/findings';
 import type { Finding, ScanState } from '../src/types/finding';
 
-function finding(ruleId: string, summary: string, severity: Finding['severity'] = 'High'): Finding {
+function finding(
+  ruleId: string,
+  summary: string,
+  severity: Finding['severity'] = 'High',
+  url = 'https://example.test/page',
+  selector?: string,
+): Finding {
   return createFinding({
     ruleId,
     title: ruleId,
@@ -18,8 +25,9 @@ function finding(ruleId: string, summary: string, severity: Finding['severity'] 
     category: 'Errors',
     severity,
     confidence: 'Confirmed',
-    url: 'https://example.test/page',
+    url,
     origin: 'https://example.test',
+    selector,
     evidence: { summary, snippet: '<div onclick="secret()">', metadata: { token: 'abc' } },
     recommendation: 'fix',
     references: [],
@@ -92,6 +100,7 @@ describe('scan history summary', () => {
     expect(summary.severityCounts).toEqual({ High: 1, Low: 1 });
     expect(summary.categoryCounts).toEqual({ Errors: 2 });
     expect(summary.fingerprints).toEqual(findings.map((item) => item.fingerprint));
+    expect(summary.issueKeys).toEqual([...new Set(findings.map(issueKey))]);
     expect(summary.score).toBeGreaterThan(0);
     expect(summary.durationMs).toBe(3_000);
   });
@@ -168,40 +177,102 @@ describe('scan comparison', () => {
   it('treats everything as new when there is nothing to compare against', () => {
     const comparison = compareWithScan(current, undefined);
     expect(comparison.added).toHaveLength(2);
+    expect(comparison.moved).toHaveLength(0);
     expect(comparison.resolved).toHaveLength(0);
   });
 
   it('separates added, unchanged, and resolved findings', () => {
     const previous = entry({
-      fingerprints: [current[0].fingerprint, 'gone-fingerprint'],
+      fingerprints: [current[0].fingerprint],
+      issueKeys: [issueKey(current[0]), 'gone-issue'],
     });
     const comparison = compareWithScan(current, previous);
     expect(comparison.unchanged.map((item) => item.fingerprint)).toEqual([current[0].fingerprint]);
     expect(comparison.added.map((item) => item.fingerprint)).toEqual([current[1].fingerprint]);
+    expect(comparison.moved).toHaveLength(0);
+    expect(comparison.resolved).toEqual(['gone-issue']);
+  });
+
+  /**
+   * 화면 구조가 바뀌면 지문이 달라집니다. 예전에는 같은 문제가 "새 문제 + 사라진 문제"로 갈라져
+   * 실제로는 아무것도 고치지 않았는데 진전이 있는 것처럼 보였습니다.
+   */
+  it('treats a moved element as the same problem, not new plus resolved', () => {
+    const before = finding(
+      'a11y.image-alt',
+      'alt 없음',
+      'Low',
+      'https://example.test/page',
+      '#old',
+    );
+    const after = finding('a11y.image-alt', 'alt 없음', 'Low', 'https://example.test/page', '#new');
+    expect(after.fingerprint).not.toBe(before.fingerprint);
+    expect(issueKey(after)).toBe(issueKey(before));
+    const previous = entry({
+      fingerprints: [before.fingerprint],
+      issueKeys: [issueKey(before)],
+    });
+    const comparison = compareWithScan([after], previous);
+    expect(comparison.added).toHaveLength(0);
+    expect(comparison.resolved).toHaveLength(0);
+    expect(comparison.moved.map((item) => item.fingerprint)).toEqual([after.fingerprint]);
+  });
+
+  it('ignores the query string when matching the same page', () => {
+    const before = finding('network.slow', 'slow', 'Low', 'https://example.test/list?page=1');
+    const after = finding('network.slow', 'slow', 'Low', 'https://example.test/list?page=7');
+    expect(issueKey(after)).toBe(issueKey(before));
+    // 다른 경로는 다른 문제로 봅니다.
+    expect(issueKey(finding('network.slow', 'slow', 'Low', 'https://example.test/other'))).not.toBe(
+      issueKey(before),
+    );
+  });
+
+  it('groups rules that share a prefix so one server change reads as one problem', () => {
+    const csp = finding('headers.missing.content-security-policy', 'csp');
+    const hsts = finding('headers.missing.strict-transport-security', 'hsts');
+    expect(issueKey(csp)).toBe(issueKey(hsts));
+  });
+
+  it('falls back to fingerprint matching for records saved before issue keys existed', () => {
+    const previous = entry({ fingerprints: [current[0].fingerprint, 'gone-fingerprint'] });
+    const comparison = compareWithScan(current, previous);
+    expect(comparison.unchanged).toHaveLength(1);
+    expect(comparison.added).toHaveLength(1);
+    expect(comparison.moved).toHaveLength(0);
     expect(comparison.resolved).toEqual(['gone-fingerprint']);
   });
 
   it('flags a finding that disappeared and came back', () => {
     const history = [
-      entry({ id: '3', startedAt: 3_000, fingerprints: [current[0].fingerprint] }),
-      entry({ id: '2', startedAt: 2_000, fingerprints: [] }),
-      entry({ id: '1', startedAt: 1_000, fingerprints: [current[0].fingerprint] }),
+      entry({ id: '3', startedAt: 3_000, issueKeys: [issueKey(current[0])] }),
+      entry({ id: '2', startedAt: 2_000, issueKeys: [] }),
+      entry({ id: '1', startedAt: 1_000, issueKeys: [issueKey(current[0])] }),
     ];
-    const recurring = findRecurring(new Set(current.map((item) => item.fingerprint)), history);
-    expect(recurring.has(current[0].fingerprint)).toBe(true);
-    expect(recurring.has(current[1].fingerprint)).toBe(false);
+    const recurring = findRecurring(current, history);
+    expect(recurring.has(issueKey(current[0]))).toBe(true);
+    expect(recurring.has(issueKey(current[1]))).toBe(false);
   });
 
   it('does not flag a finding that was simply always present', () => {
     const history = [
-      entry({ id: '2', startedAt: 2_000, fingerprints: [current[0].fingerprint] }),
-      entry({ id: '1', startedAt: 1_000, fingerprints: [current[0].fingerprint] }),
+      entry({ id: '2', startedAt: 2_000, issueKeys: [issueKey(current[0])] }),
+      entry({ id: '1', startedAt: 1_000, issueKeys: [issueKey(current[0])] }),
     ];
-    expect(findRecurring(new Set([current[0].fingerprint]), history).size).toBe(0);
+    expect(findRecurring([current[0]], history).size).toBe(0);
   });
 
   it('needs at least two past scans before it can call anything recurring', () => {
-    expect(findRecurring(new Set(['x']), [entry({ fingerprints: ['x'] })]).size).toBe(0);
+    expect(findRecurring(current, [entry({ issueKeys: [issueKey(current[0])] })]).size).toBe(0);
+  });
+
+  it('still recognizes recurrence in records saved before issue keys existed', () => {
+    const history = [
+      entry({ id: '3', startedAt: 3_000, fingerprints: [current[0].fingerprint] }),
+      entry({ id: '2', startedAt: 2_000, fingerprints: [] }),
+      entry({ id: '1', startedAt: 1_000, fingerprints: [current[0].fingerprint] }),
+    ];
+    expect(findRecurring(current, history).has(issueKey(current[0]))).toBe(true);
   });
 
   it('builds an oldest-first score trend', () => {
@@ -210,5 +281,52 @@ describe('scan comparison', () => {
       entry({ id: 'a', startedAt: 1_000, score: 50 }),
     ]);
     expect(trend.map((point) => point.score)).toEqual([50, 70]);
+  });
+});
+
+describe('database schema upgrade', () => {
+  /** 기존 사용자는 버전 1(세션 저장소만 존재)에서 올라옵니다. */
+  function fakeDatabase(existing: string[]) {
+    const created: Array<{ name: string; keyPath: string; indexes: string[] }> = [];
+    const names = new Set(existing);
+    return {
+      created,
+      database: {
+        objectStoreNames: { contains: (name: string) => names.has(name) },
+        createObjectStore(name: string, options: { keyPath: string }) {
+          const record = { name, keyPath: options.keyPath, indexes: [] as string[] };
+          created.push(record);
+          names.add(name);
+          return {
+            createIndex(indexName: string) {
+              record.indexes.push(indexName);
+              return undefined;
+            },
+          };
+        },
+      },
+    };
+  }
+
+  it('creates both stores on a first install', () => {
+    const { database, created } = fakeDatabase([]);
+    upgradeSchema(database);
+    expect(created.map((store) => store.name)).toEqual([SESSION_STORE, HISTORY_STORE]);
+    expect(created[0].keyPath).toBe('tabId');
+    expect(created[1].keyPath).toBe('id');
+    expect(created[1].indexes).toEqual(['origin', 'startedAt']);
+  });
+
+  it('adds only the history store when upgrading from version 1', () => {
+    const { database, created } = fakeDatabase([SESSION_STORE]);
+    upgradeSchema(database);
+    // 기존 세션 저장소를 다시 만들지 않으므로 저장된 세션이 사라지지 않습니다.
+    expect(created.map((store) => store.name)).toEqual([HISTORY_STORE]);
+  });
+
+  it('is safe to run again when nothing changed', () => {
+    const { database, created } = fakeDatabase([SESSION_STORE, HISTORY_STORE]);
+    upgradeSchema(database);
+    expect(created).toEqual([]);
   });
 });

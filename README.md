@@ -41,13 +41,25 @@ SearchDev는 **내가 소유했거나 검사 허가를 받은 사이트**만 진
 
 검사를 마칠 때마다 **요약만** 이 브라우저에 저장됩니다. 개발자 도구 패널의 **검사 기록** 화면에서 확인합니다.
 
-- **저장되는 것**: 검사 시각, 점수와 등급, 중요도·분야별 건수, 확인한 화면 수, 요청 수, 발견 사항 **지문**(되돌릴 수 없는 8자리 해시), 이미 가려진 대상 주소
+- **저장되는 것**: 검사 시각, 점수와 등급, 중요도·분야별 건수, 확인한 화면 수, 요청 수, 발견 사항 **지문**과 **문제 열쇠**(둘 다 되돌릴 수 없는 8자리 해시), 이미 가려진 대상 주소
 - **저장되지 않는 것**: 발견 사항 본문과 근거, 코드 조각, 통신 기록, 요청·응답 헤더, 쿠키 값, 저장소 값
 - **보관 한도**: 사이트당 최근 20회 · 전체 200회 · 최대 30일. 넘으면 오래된 기록부터 자동으로 지워집니다
 - **삭제**: 검사 기록 화면에서 이 사이트만 또는 전체를 즉시 삭제할 수 있습니다. 확장 프로그램을 삭제해도 함께 사라집니다
 - **외부 전송 없음**, 저장에 실패해도 검사 자체는 그대로 진행됩니다
 
-기록이 두 번 이상 쌓이면 지금 결과와 비교해 **새로 생긴 문제 / 사라진 문제 / 그대로인 문제 / 다시 나타난 문제**를 보여 줍니다. "다시 나타난 문제"는 과거에 한 번 사라졌다가 지금 다시 발견된 항목으로, 원인이 완전히 해결되지 않았을 가능성이 높아 우선 확인 대상입니다.
+기록이 두 번 이상 쌓이면 지금 결과와 비교해 다섯 가지로 나눠 보여 줍니다.
+
+| 구분                 | 뜻                                                       |
+| -------------------- | -------------------------------------------------------- |
+| **새로 생긴 문제**   | 그 화면에 같은 규칙의 문제가 아예 없다가 새로 나타남     |
+| **사라진 문제**      | 그 화면에서 같은 규칙의 문제가 전부 없어짐               |
+| **그대로인 문제**    | 위치와 근거까지 완전히 동일                              |
+| **위치가 바뀐 문제** | 같은 화면의 같은 문제인데 요소 위치나 근거 문구만 달라짐 |
+| **다시 나타난 문제** | 과거에 한 번 사라졌다가 지금 다시 발견됨                 |
+
+비교는 두 단계로 합니다. 먼저 **지문**(규칙·주소·선택자·줄 번호·근거를 모두 합친 해시)이 같으면 "그대로"입니다. 지문이 달라도 **문제 열쇠**(규칙 묶음 + 페이지 경로만 사용하는 더 느슨한 해시)가 같으면 "위치가 바뀐 문제"로 봅니다. 이 때문에 화면 마크업을 손봤을 뿐인데 같은 문제가 "새 문제 + 사라진 문제"로 갈라져 마치 진전이 있는 것처럼 보이는 일이 없습니다. 질의 문자열(`?page=2`)은 무시하므로 목록 페이지도 한 화면으로 묶입니다.
+
+"다시 나타난 문제"는 원인이 완전히 해결되지 않았을 가능성이 높아 우선 확인 대상입니다.
 
 ### 필터 프리셋
 
@@ -133,7 +145,7 @@ SearchDev는 **내가 소유했거나 검사 허가를 받은 사이트**만 진
 - Core Web Vitals rated against the published web.dev thresholds, with a plain-language explanation of every metric and of why a value may be missing
 - Printable results page (`인쇄 · PDF`) that expands every finding before printing
 - Named filter presets for frequently used search and filter combinations
-- Bounded local scan history (summary only, 20 per origin, 200 total, 30 days) with new / resolved / unchanged / recurring comparison and one-click deletion
+- Bounded local scan history (summary only, 20 per origin, 200 total, 30 days) with new / resolved / unchanged / moved / recurring comparison and one-click deletion. Matching falls back from the exact fingerprint to a coarser rule-family-plus-page key, so editing markup does not make an unfixed problem look resolved
 - Reload-and-scan recording through `chrome.devtools.network`
 - Runtime `error`, resource error, and `unhandledrejection` capture with deduplication
 - DOM/accessibility checks: duplicate IDs, image alt, controls and labels, iframe title/sandbox, empty and JavaScript links, heading order, inline handlers, large/deep DOM, insecure form actions
@@ -256,6 +268,8 @@ npm run build
 `npm run test:extension` loads the built extension in Chromium and verifies that the service worker starts, the popup and results pages render, and the AST analyzer worker is still readable from an ordinary page origin through its dynamic URL.
 
 `npm run test:e2e` runs the local fixture check plus an accessibility and responsive suite against `preview.html`: accessible names on every interactive element, WCAG 2.2 AA text contrast in both light and dark themes, keyboard-only navigation, focus trapping and restoration in the drawer and dialogs, heading order, and the absence of horizontal page scroll at 320 / 480 / 768 / 1280 px. The rules are implemented directly rather than pulling in an auditing dependency.
+
+Contrast is sampled without a cap, in a tall viewport so nothing below the fold is missed, and separately for surfaces that only exist once opened — the finding drawer with its technical block expanded, dialogs, the network detail panel, the settings and history views with every `details` expanded, and the results page with every finding expanded.
 
 `npm run dev` serves `preview.html`, a standalone harness that renders the popup, DevTools panel, or results page against fixture data without loading the extension. A selector in the bottom-right corner switches between surfaces and between scenarios — typical results, 2,000 findings with 5,000 requests, Critical/High only, no findings, scanning, failed, baseline comparison, permission missing, unsupported page, and before-scan. Use it to check layout at 320 / 480 / 768 / 1280 px.
 

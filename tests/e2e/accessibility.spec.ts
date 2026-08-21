@@ -45,7 +45,10 @@ interface TextSample {
   className: string;
 }
 
-/** 페이지 안에서 실행되어 화면에 실제로 그려진 텍스트의 색과 배경을 모읍니다. */
+/**
+ * 페이지 안에서 실행되어 화면에 실제로 그려진 텍스트의 색과 배경을 모읍니다.
+ * 화면 밖으로 스크롤된 요소도 포함하며, 표본 수에 상한을 두지 않습니다.
+ */
 function collectTextSamples(skip: string): TextSample[] {
   const parse = (value: string): number[] =>
     (value.match(/\d+(\.\d+)?/g) ?? ['0', '0', '0']).slice(0, 3).map(Number);
@@ -66,7 +69,6 @@ function collectTextSamples(skip: string): TextSample[] {
       const box = element.getBoundingClientRect();
       return box.width > 0 && box.height > 0;
     })
-    .slice(0, 140)
     .map((element) => {
       const style = getComputedStyle(element);
       return {
@@ -123,9 +125,12 @@ test.describe('접근성', () => {
     });
 
     test(`${surface}: 본문 텍스트 대비가 4.5:1 이상이다`, async ({ page }) => {
+      // 세로로 긴 창을 써서 접혀 있던 영역까지 한 번에 표본에 넣습니다.
+      await page.setViewportSize({ width: 1280, height: 2600 });
       await open(page, surface);
       const samples = await page.evaluate(collectTextSamples, ignore);
-      expect(samples.length).toBeGreaterThan(10);
+      // 팝업은 화면이 작아 표본 수가 적습니다. 표본이 0이면 검사가 무의미하므로 하한만 둡니다.
+      expect(samples.length).toBeGreaterThan(surface === 'popup' ? 15 : 40);
       expect(failingContrast(samples), '대비가 부족한 텍스트가 있습니다').toEqual([]);
     });
   }
@@ -174,11 +179,78 @@ test.describe('접근성', () => {
     await expect(dialog).toHaveCount(0);
   });
 
+  /**
+   * 처음 화면에 보이지 않는 표면도 검사합니다.
+   * 서랍·대화 상자·상세 패널은 열어야만 그려지므로 별도로 열고 표본을 모읍니다.
+   */
+  test('패널: 열어야 보이는 화면(상세 서랍·대화 상자·통신 상세)도 대비를 만족한다', async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 1280, height: 1400 });
+    await open(page, 'panel');
+
+    await page.keyboard.press('2');
+    await page.locator('.finding-list button').first().click();
+    await expect(page.locator('.drawer')).toBeVisible();
+    // 서랍 안의 접힌 기술 정보까지 펼쳐서 확인합니다.
+    await page.evaluate(() =>
+      document.querySelectorAll<HTMLDetailsElement>('.drawer details').forEach((node) => {
+        node.open = true;
+      }),
+    );
+    const drawer = await page.evaluate(collectTextSamples, ignore);
+    expect(drawer.length).toBeGreaterThan(20);
+    expect(failingContrast(drawer), '상세 서랍의 대비가 부족합니다').toEqual([]);
+    await page.keyboard.press('Escape');
+
+    await page.locator('.sd-menu').last().locator('button').first().click();
+    await page.getByRole('menuitem', { name: /키보드 단축키/ }).click();
+    await expect(page.locator('[role="dialog"]')).toBeVisible();
+    const dialog = await page.evaluate(collectTextSamples, ignore);
+    expect(failingContrast(dialog), '대화 상자의 대비가 부족합니다').toEqual([]);
+    await page.keyboard.press('Escape');
+
+    await page.keyboard.press('4');
+    await page.locator('.network-row').first().click();
+    await expect(page.locator('.network-detail')).toBeVisible();
+    const network = await page.evaluate(collectTextSamples, ignore);
+    expect(failingContrast(network), '통신 상세의 대비가 부족합니다').toEqual([]);
+  });
+
+  test('패널: 설정과 기록 화면의 접힌 영역도 대비를 만족한다', async ({ page }) => {
+    await page.setViewportSize({ width: 1280, height: 2600 });
+    await open(page, 'panel');
+    for (const key of ['5', '6', '7']) {
+      await page.keyboard.press(key);
+      await page.waitForTimeout(300);
+      // 고급 설정처럼 접혀 있는 영역을 모두 펼칩니다.
+      await page.evaluate(() =>
+        document.querySelectorAll<HTMLDetailsElement>('details').forEach((node) => {
+          node.open = true;
+        }),
+      );
+      await page.waitForTimeout(200);
+      const samples = await page.evaluate(collectTextSamples, ignore);
+      expect(samples.length).toBeGreaterThan(10);
+      expect(failingContrast(samples), `${key}번 화면의 대비가 부족합니다`).toEqual([]);
+    }
+  });
+
+  test('결과 페이지: 모두 펼친 상태에서도 대비를 만족한다', async ({ page }) => {
+    await page.setViewportSize({ width: 1280, height: 2600 });
+    await open(page, 'results');
+    await page.getByRole('button', { name: '모두 펼치기' }).click();
+    await page.waitForTimeout(400);
+    const samples = await page.evaluate(collectTextSamples, ignore);
+    expect(samples.length).toBeGreaterThan(80);
+    expect(failingContrast(samples), '결과 페이지의 대비가 부족합니다').toEqual([]);
+  });
+
   test('패널: 검사 기록 화면도 키보드로 도달하고 비교 결과를 보여 준다', async ({ page }) => {
     await open(page, 'panel');
     await page.keyboard.press('6');
     await expect(page.locator('.history-view')).toBeVisible();
-    await expect(page.locator('.history-delta article')).toHaveCount(4);
+    await expect(page.locator('.history-delta article')).toHaveCount(5);
   });
 
   test('결과 페이지: 제목 구조가 h1에서 시작해 단계를 건너뛰지 않는다', async ({ page }) => {
@@ -199,12 +271,19 @@ test.describe('어두운 테마 접근성', () => {
 
   for (const surface of ['panel', 'results']) {
     test(`${surface}: 어두운 테마에서도 본문 대비가 4.5:1 이상이다`, async ({ page }) => {
+      await page.setViewportSize({ width: 1280, height: 2600 });
       await open(page, surface);
       // 어두운 테마가 실제로 적용됐는지 먼저 확인합니다.
       const background = await page.evaluate(() => getComputedStyle(document.body).backgroundColor);
       expect(background).not.toBe('rgb(255, 255, 255)');
+      await page.evaluate(() =>
+        document.querySelectorAll<HTMLDetailsElement>('details').forEach((node) => {
+          node.open = true;
+        }),
+      );
       const samples = await page.evaluate(collectTextSamples, ignore);
-      expect(samples.length).toBeGreaterThan(10);
+      // 팝업은 화면이 작아 표본 수가 적습니다. 표본이 0이면 검사가 무의미하므로 하한만 둡니다.
+      expect(samples.length).toBeGreaterThan(surface === 'popup' ? 15 : 40);
       expect(failingContrast(samples), '대비가 부족한 텍스트가 있습니다').toEqual([]);
     });
   }
