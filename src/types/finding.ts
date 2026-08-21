@@ -1,5 +1,6 @@
 export const severities = ['Critical', 'High', 'Medium', 'Low', 'Info'] as const;
 export const confidences = ['Confirmed', 'Likely', 'Potential'] as const;
+export const findingStatuses = ['open', 'acknowledged', 'resolved'] as const;
 export const categories = [
   'Errors',
   'Network',
@@ -14,6 +15,7 @@ export const categories = [
 export type Severity = (typeof severities)[number];
 export type Confidence = (typeof confidences)[number];
 export type FindingCategory = (typeof categories)[number];
+export type FindingStatus = (typeof findingStatuses)[number];
 export type ScanPreset = 'quick' | 'standard' | 'thorough';
 
 export interface Evidence {
@@ -32,7 +34,7 @@ export interface Finding {
   category: FindingCategory;
   severity: Severity;
   confidence: Confidence;
-  status: 'open' | 'acknowledged' | 'resolved';
+  status: FindingStatus;
   url: string;
   origin: string;
   evidence: Evidence;

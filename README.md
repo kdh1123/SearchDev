@@ -20,11 +20,35 @@ SearchDev는 **내가 소유했거나 검사 허가를 받은 사이트**만 진
 
 ### 사용 순서
 
+팝업 위쪽의 **1 사이트 허용 → 2 검사 실행 → 3 결과 확인** 표시가 지금 어느 단계인지 알려 줍니다.
+
 1. 검사할 사이트를 엽니다.
 2. 도구 모음의 SearchDev 아이콘을 누르고 **이 사이트 허용**을 선택합니다. 지금 열려 있는 사이트 주소 하나에만 권한을 요청합니다.
 3. **검사 시작**을 누릅니다. 요약 결과가 팝업에 바로 표시됩니다.
 4. **결과 자세히 보기**를 누르면 문제를 쉬운 말로 풀어 쓴 결과 화면이 열립니다.
 5. 통신 기록까지 보려면 `F12`로 개발자 도구를 열고 **SearchDev** 탭을 선택합니다.
+
+### 쉬운 보기와 개발자 보기
+
+모든 화면 오른쪽 위에서 두 가지 보기 방식을 바꿀 수 있고, 선택은 다음에 열 때도 유지됩니다.
+
+- **쉬운 보기**: 쉬운 한국어 설명, 우선 조치 위주. 규칙 ID·선택자 같은 기술 정보는 접혀 있습니다.
+- **개발자 보기**: 규칙 ID, 지문, 주소, 선택자, 소스 위치, 원시 근거, 응답 헤더까지 함께 표시합니다.
+
+이 설정은 **검사 프리셋(빠른/표준/정밀)** 과 다릅니다. 프리셋은 "무엇을 얼마나 검사할지", 보기 방식은 "결과를 어떻게 보여 줄지"를 정하며 서로 영향을 주지 않습니다.
+
+### 키보드 단축키
+
+개발자 도구 패널에서 `?`를 누르면 아래 목록을 언제든 볼 수 있습니다.
+
+| 키        | 동작                                                |
+| --------- | --------------------------------------------------- |
+| `1`–`6`   | 화면 이동 (요약 · 발견 · 오류 · 통신 · 속도 · 설정) |
+| `/`       | 발견 사항 검색으로 이동                             |
+| `j` / `k` | 다음 · 이전 발견 사항                               |
+| `r`       | 검사 다시 실행                                      |
+| `Esc`     | 열려 있는 상세 패널이나 대화 상자 닫기              |
+| `?`       | 단축키 도움말                                       |
 
 ### 개발자 도구 패널의 버튼
 
@@ -42,7 +66,8 @@ SearchDev는 **내가 소유했거나 검사 허가를 받은 사이트**만 진
 - **사이트 건강 점수**: 발견한 문제의 심각도와 근거 강도를 합친 참고 점수입니다. 공식 보안 인증 점수가 아닙니다. 점수 아래에 **무엇 때문에 몇 점이 깎였는지**가 함께 표시되므로, 위쪽 항목부터 해결하면 점수가 가장 크게 올라갑니다.
 - **중요도**(치명적 / 높음 / 보통 / 낮음 / 안내): 영향의 크기입니다.
 - **확인 정도**(확인됨 / 가능성 높음 / 검토 필요): 근거의 확실성입니다. SearchDev는 공격을 시도하지 않으므로, "검토 필요"는 "취약하다"는 뜻이 아니라 "사람이 확인해야 한다"는 뜻입니다.
-- 각 항목을 펼치면 **무엇이 문제인지 / 왜 확인해야 하는지 / 개발자에게 요청할 내용**이 순서대로 나옵니다. 이 문장을 그대로 담당자에게 전달해도 됩니다.
+- 각 항목을 펼치면 **무엇이 문제인지 / 왜 확인해야 하는지 / 고치면 무엇이 좋아지는지 / 개발자에게 요청할 내용**이 순서대로 나옵니다. **쉬운 설명 복사**는 이 문장만, **기술 정보 복사**는 규칙 ID·위치·근거를 담아 각각 다른 사람에게 전달할 수 있습니다.
+- 각 항목에 **확인 전 / 확인함 / 해결함** 상태를 표시해 두면 다시 검사해도 유지되고, 상태별로 걸러 볼 수 있습니다.
 - 같은 문제가 한 화면에서 20건을 넘으면 상위 20건만 개별로 보여 주고, 나머지는 전체 건수를 알려 주는 요약 항목 한 건으로 묶습니다.
 
 ### 사이트 건강 점수 계산 방식
@@ -79,11 +104,18 @@ SearchDev는 **내가 소유했거나 검사 허가를 받은 사이트**만 진
 | 화면 구조 확인이 시간 한도에 도달했습니다 | 화면이 매우 큽니다. **검사 설정 → 정밀 검사**를 고르면 더 넓게 확인합니다           |
 | 발견 항목이 너무 많아 …건만 표시합니다    | 중요도가 높은 항목부터 표시합니다. 문제를 줄여 가며 다시 검사하세요                 |
 | 통신 기록이 비어 있습니다                 | 개발자 도구를 연 상태에서 **새로고침 후 검사**를 실행해야 통신이 기록됩니다         |
+| 최근 기록만 메모리에 남아 있습니다        | 통신이 매우 많은 사이트입니다. 전체 목록이 필요하면 **보고서 저장**을 사용하세요    |
+| 목록에 아무것도 없습니다                  | 필터가 걸려 있을 수 있습니다. **필터 초기화**를 누르거나 활성 필터 칩을 지우세요    |
 
 ## Features
 
-- Toolbar popup with current origin, permission state, preset selection, scan, stop, and a link to the plain-language results page
-- DevTools `SearchDev` panel with Overview, Findings, Errors, Network, Performance, and Settings views
+- Simple/developer view modes stored separately from scan settings, so one product serves both audiences
+- Toolbar popup with a three-step first-run guide, current origin, permission state, preset selection, scan, stop, and a link to the plain-language results page
+- DevTools `SearchDev` panel with Overview, Findings, Errors, Network, Performance, and Settings views, a responsive toolbar that collapses into overflow menus, and keyboard shortcuts
+- Faceted finding filters with per-option counts, active-filter chips, rule/URL grouping, prev-next navigation in the detail drawer, and open/acknowledged/resolved status tracking
+- Network view with URL search, status/method/kind/cache filters, sortable columns, human-readable sizes and durations, and a detail panel limited to already-redacted metadata
+- Core Web Vitals rated against the published web.dev thresholds, with a plain-language explanation of every metric and of why a value may be missing
+- Printable results page (`인쇄 · PDF`) that expands every finding before printing
 - Reload-and-scan recording through `chrome.devtools.network`
 - Runtime `error`, resource error, and `unhandledrejection` capture with deduplication
 - DOM/accessibility checks: duplicate IDs, image alt, controls and labels, iframe title/sandbox, empty and JavaScript links, heading order, inline handlers, large/deep DOM, insecure form actions
@@ -204,7 +236,7 @@ npm run build
 
 `npm run test:extension` loads the built extension in Chromium and verifies that the service worker starts, the popup and results pages render, and the AST analyzer worker is still readable from an ordinary page origin through its dynamic URL.
 
-`npm run dev` serves `preview.html`, a standalone harness that renders the DevTools panel against fixture data without loading the extension. Use it for UI work.
+`npm run dev` serves `preview.html`, a standalone harness that renders the popup, DevTools panel, or results page against fixture data without loading the extension. A selector in the bottom-right corner switches between surfaces and between scenarios — typical results, 2,000 findings with 5,000 requests, Critical/High only, no findings, scanning, failed, baseline comparison, permission missing, unsupported page, and before-scan. Use it to check layout at 320 / 480 / 768 / 1280 px.
 
 The local fixture deliberately contains a rejected promise, broken image, duplicate ID, missing labels/alt text, an unsafe sink candidate, HTTP 404/500 endpoints, and a slow endpoint. It does not interact with an external site.
 
@@ -244,6 +276,7 @@ A scan with no findings is not proof of security or compliance. Confirmed means 
 - Configurable network/DOM thresholds, rule suppressions, baselines, and SARIF 2.1.0 export
 - Redirect-chain inspection and lifecycle snapshots for LCP, CLS, and INP
 - Korean-first popup and DevTools UI, plain-language finding explanations, glossary tooltips, and compact important notices
+- A shared design-token system with light/dark themes (system, DevTools, or manual), WCAG-oriented focus handling, focus-trapped dialogs and drawers, and `prefers-reduced-motion` support
 
 The advanced build is for local, explicitly authorized diagnostics only. It is packaged separately so the standard extension never requests the powerful `debugger` permission.
 

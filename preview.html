@@ -4,74 +4,272 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>SearchDev 화면 미리보기</title>
+    <style>
+      #preview-bar {
+        position: fixed;
+        z-index: 200;
+        right: 8px;
+        bottom: 8px;
+        display: flex;
+        gap: 6px;
+        align-items: center;
+        border: 1px solid #888;
+        border-radius: 8px;
+        background: #fff;
+        padding: 6px 8px;
+        box-shadow: 0 6px 24px rgb(0 0 0 / 25%);
+        color: #111;
+        font: 12px system-ui;
+      }
+      #preview-bar select,
+      #preview-bar button {
+        font: inherit;
+      }
+    </style>
   </head>
   <body>
     <div id="root"></div>
+    <div id="preview-bar">
+      <label
+        >화면
+        <select id="preview-surface"></select
+      ></label>
+      <label
+        >상황
+        <select id="preview-scenario"></select
+      ></label>
+    </div>
     <script>
+      /**
+       * 확장 프로그램을 설치하지 않고 UI를 확인하기 위한 개발용 하니스입니다.
+       * chrome.* API를 흉내 내며, 실제 빌드에는 포함되지 않습니다.
+       */
       const now = Date.now();
-      const finding = {
-        id: 'network.http-error:preview',
-        fingerprint: 'preview',
-        ruleId: 'network.http-error',
-        title: 'HTTP 500 response',
-        description: 'A request returned an HTTP error status.',
-        whyItMatters: 'Failed requests can break page behavior.',
-        category: 'Network',
-        severity: 'High',
-        confidence: 'Confirmed',
-        status: 'open',
-        url: 'https://example.test/api',
-        origin: 'https://example.test',
-        evidence: { summary: 'GET 요청이 500 오류를 반환했습니다.' },
-        recommendation: 'Check the server logs.',
-        references: [],
-        timestamp: now,
-        occurrences: 1,
+      const params = new URLSearchParams(location.search);
+      const surface = params.get('surface') ?? 'panel';
+      const scenarioName = params.get('scenario') ?? 'typical';
+
+      const categoriesList = [
+        'Errors',
+        'Network',
+        'DOM',
+        'Accessibility',
+        'Security',
+        'Privacy',
+        'Performance',
+        'JavaScript',
+      ];
+      const ruleByCategory = {
+        Errors: ['errors.runtime', 'errors.resource', 'errors.unhandled-rejection'],
+        Network: ['network.http-error', 'network.failed', 'network.missing-content-type'],
+        DOM: ['dom.duplicate-id', 'dom.broken-image', 'dom.empty-href'],
+        Accessibility: ['a11y.image-alt', 'a11y.input-label', 'a11y.button-name'],
+        Security: [
+          'security.inline-handler',
+          'security.external-resource-sri',
+          'headers.missing.content-security-policy',
+        ],
+        Privacy: ['privacy.sensitive-storage'],
+        Performance: ['network.slow', 'network.large-resource', 'performance.dom-size'],
+        JavaScript: ['javascript.ast-source-sink', 'javascript.dangerous-sink'],
       };
-      const records = Array.from({ length: 2000 }, (_, index) => ({
-        requestId: String(index),
-        url: `https://example.test/assets/file-${index}.js`,
-        method: 'GET',
-        status: index % 61 === 0 ? 500 : 200,
-        statusText: 'OK',
-        mimeType: 'application/javascript',
-        startedAt: now + index,
-        duration: 20 + (index % 300),
-        transferSize: 12000,
-        resourceSize: 18000,
-        fromCache: false,
-        requestHeaders: {},
-        responseHeaders: {},
-        redirectUrl: index === 4 ? 'https://example.test/home' : undefined,
-      }));
-      const state = {
-        tabId: 1,
-        targetUrl: 'https://example.test',
-        origin: 'https://example.test',
-        phase: 'Completed',
-        findings: [finding],
-        networkRecords: records,
-        analyzerErrors: [],
-        metrics: {
-          pagesScanned: 2,
-          httpRequests: records.length,
-          errors: 1,
-          warnings: 1,
-          startedAt: now - 4200,
-          completedAt: now,
-          navigation: { fcp: 620, lcp: 1250, cls: 0.03, inp: 90 },
-          webVitalsHistory: [
-            {
-              observedAt: now - 2000,
+      const severitiesList = ['Critical', 'High', 'Medium', 'Low', 'Info'];
+      const confidencesList = ['Confirmed', 'Likely', 'Potential'];
+      const longUrl =
+        'https://example.test/very/deep/section/with/an/extremely/long/path/segment/that/keeps/going/and/going?filter=all&sort=descending&page=42&token=<redacted>&trackingReference=abcdefghijklmnopqrstuvwxyz0123456789';
+
+      function makeFinding(index, overrides = {}) {
+        const category = categoriesList[index % categoriesList.length];
+        const rules = ruleByCategory[category];
+        const ruleId = rules[index % rules.length];
+        const severity = severitiesList[index % severitiesList.length];
+        return {
+          id: `${ruleId}:${index}`,
+          fingerprint: `fp-${index}`,
+          ruleId,
+          title: `${ruleId} finding ${index}`,
+          description: 'A browser-observable issue was detected on this page.',
+          whyItMatters: 'This can affect how the page behaves for real users.',
+          category,
+          severity,
+          confidence: confidencesList[index % confidencesList.length],
+          status: index % 11 === 0 ? 'acknowledged' : index % 17 === 0 ? 'resolved' : 'open',
+          url: index % 7 === 0 ? longUrl : `https://example.test/page-${index % 20}`,
+          origin: 'https://example.test',
+          selector: index % 3 === 0 ? `#section-${index} > div:nth-of-type(2) > button` : undefined,
+          sourceFile: index % 5 === 0 ? `https://example.test/assets/app-${index}.js` : undefined,
+          line: index % 5 === 0 ? 120 + index : undefined,
+          evidence: {
+            summary: `관찰된 근거 ${index}: 이 항목은 검사 중 실제로 확인된 내용입니다.`,
+            snippet:
+              index % 4 === 0 ? `<div id="section-${index}" onclick="run()">…</div>` : undefined,
+            metadata: index % 6 === 0 ? { durationMs: 1200 + index, status: 500 } : undefined,
+          },
+          recommendation: '담당 개발자가 해당 위치를 확인하고 권장 설정을 적용하도록 요청하세요.',
+          references: ['https://developer.mozilla.org/'],
+          timestamp: now - index * 1000,
+          occurrences: (index % 9) + 1,
+          ...overrides,
+        };
+      }
+
+      function makeRecords(count) {
+        return Array.from({ length: count }, (_, index) => ({
+          requestId: String(index),
+          url:
+            index % 13 === 0
+              ? longUrl
+              : `https://example.test/assets/file-${index}.${index % 3 === 0 ? 'js' : index % 3 === 1 ? 'png' : 'json'}`,
+          method: index % 9 === 0 ? 'POST' : 'GET',
+          status: index % 61 === 0 ? 500 : index % 37 === 0 ? 404 : index % 23 === 0 ? 302 : 200,
+          statusText: 'OK',
+          mimeType:
+            index % 3 === 0
+              ? 'application/javascript'
+              : index % 3 === 1
+                ? 'image/png'
+                : 'application/json',
+          startedAt: now - (count - index) * 20,
+          duration: 20 + (index % 3200),
+          transferSize: 1200 * ((index % 40) + 1),
+          resourceSize: 1800 * ((index % 40) + 1),
+          protocol: 'h2',
+          fromCache: index % 5 === 0,
+          requestHeaders: { accept: '*/*', 'user-agent': 'Chrome', authorization: '<redacted>' },
+          responseHeaders: {
+            'content-type': 'application/javascript',
+            'cache-control': 'max-age=60',
+          },
+          redirectUrl: index % 23 === 0 ? 'https://example.test/home' : undefined,
+        }));
+      }
+
+      function baseState(overrides = {}) {
+        return {
+          tabId: 1,
+          targetUrl: 'https://example.test/dashboard',
+          origin: 'https://example.test',
+          phase: 'Completed',
+          findings: [],
+          networkRecords: [],
+          analyzerErrors: [],
+          metrics: {
+            pagesScanned: 3,
+            httpRequests: 0,
+            errors: 0,
+            warnings: 0,
+            startedAt: now - 6200,
+            completedAt: now,
+            navigation: { ttfb: 320, fcp: 900, lcp: 2600, cls: 0.04, inp: 210 },
+            webVitalsHistory: Array.from({ length: 12 }, (_, index) => ({
+              observedAt: now - (12 - index) * 2000,
               visibility: 'visible',
-              final: false,
-              lcp: 1250,
-              cls: 0.03,
-              inp: 90,
-            },
-          ],
-        },
+              final: index === 11,
+              lcp: 1800 + index * 90,
+              cls: 0.01 * index,
+              inp: 120 + index * 12,
+            })),
+          },
+          ...overrides,
+        };
+      }
+
+      const scenarios = {
+        typical: () => ({
+          label: '일반 결과 (60건)',
+          state: baseState({
+            findings: Array.from({ length: 60 }, (_, index) => makeFinding(index)),
+            networkRecords: makeRecords(240),
+            metrics: { ...baseState().metrics, httpRequests: 240 },
+            analyzerErrors: [
+              '화면 구조 확인이 1500ms 시간 한도에 도달해 안전하게 중단되었습니다. 검사 설정에서 "정밀 검사"를 선택하면 더 넓게 확인합니다.',
+            ],
+          }),
+        }),
+        massive: () => ({
+          label: '대량 결과 (2,000건 · 요청 5,000건)',
+          state: baseState({
+            findings: Array.from({ length: 2000 }, (_, index) => makeFinding(index)),
+            networkRecords: makeRecords(5000),
+            metrics: { ...baseState().metrics, httpRequests: 52000, pagesScanned: 30 },
+          }),
+        }),
+        critical: () => ({
+          label: 'Critical/High 다수',
+          state: baseState({
+            findings: Array.from({ length: 24 }, (_, index) =>
+              makeFinding(index, {
+                severity: index % 2 === 0 ? 'Critical' : 'High',
+                confidence: 'Confirmed',
+                status: 'open',
+              }),
+            ),
+            networkRecords: makeRecords(40),
+            metrics: { ...baseState().metrics, httpRequests: 40 },
+          }),
+        }),
+        clean: () => ({
+          label: '발견 사항 없음',
+          state: baseState({
+            networkRecords: makeRecords(12),
+            metrics: { ...baseState().metrics, httpRequests: 12 },
+          }),
+        }),
+        scanning: () => ({
+          label: '검사 중',
+          state: baseState({
+            phase: 'Analyzing',
+            findings: Array.from({ length: 4 }, (_, index) => makeFinding(index)),
+            metrics: { ...baseState().metrics, completedAt: undefined, httpRequests: 8 },
+          }),
+        }),
+        failed: () => ({
+          label: '검사 실패 · 부분 실패',
+          state: baseState({
+            phase: 'Stopped',
+            findings: Array.from({ length: 3 }, (_, index) => makeFinding(index)),
+            analyzerErrors: [
+              '화면 분석을 시작하지 못했습니다: Could not establish connection. Receiving end does not exist.',
+              '자바스크립트 분석 실패: 스크립트를 읽지 못했습니다.',
+            ],
+          }),
+        }),
+        baseline: () => ({
+          label: '기준선 비교 (일부 기존 문제)',
+          state: baseState({
+            findings: Array.from({ length: 30 }, (_, index) => makeFinding(index)),
+            networkRecords: makeRecords(30),
+            metrics: { ...baseState().metrics, httpRequests: 30 },
+          }),
+          settings: {
+            baselineFingerprints: [
+              ...Array.from({ length: 18 }, (_, index) => `fp-${index}`),
+              'fp-resolved-a',
+              'fp-resolved-b',
+            ],
+            suppressedRuleIds: ['security.inline-handler'],
+          },
+        }),
+        nopermission: () => ({
+          label: '권한 없음',
+          state: undefined,
+          context: { permissionGranted: false },
+        }),
+        unsupported: () => ({
+          label: '검사할 수 없는 화면',
+          state: undefined,
+          context: {
+            supported: false,
+            permissionGranted: false,
+            origin: '',
+            url: 'chrome://extensions',
+          },
+        }),
+        beforescan: () => ({ label: '검사 전', state: undefined }),
       };
+
+      const scenario = (scenarios[scenarioName] ?? scenarios.typical)();
+      const state = scenario.state;
       const settings = {
         scanPreset: 'standard',
         slowRequestMs: 2000,
@@ -86,39 +284,110 @@
         domTimeBudgetMs: 1500,
         suppressedRuleIds: [],
         baselineFingerprints: [],
+        ...(scenario.settings ?? {}),
       };
+      const context = {
+        tabId: 1,
+        title: '예시 사이트 — 관리자 대시보드',
+        url: 'https://example.test/dashboard',
+        origin: 'https://example.test',
+        supported: true,
+        permissionGranted: true,
+        cookiePermissionGranted: false,
+        advancedBuildAvailable: false,
+        advancedCaptureActive: false,
+        ...(scenario.context ?? {}),
+      };
+
       const listeners = { addListener() {}, removeListener() {} };
+      let storage = {};
       globalThis.chrome = {
         devtools: {
           inspectedWindow: { tabId: 1, reload() {} },
+          panels: {
+            themeName: matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'default',
+          },
           network: { onNavigated: listeners },
         },
-        permissions: { request: async () => true },
+        permissions: { request: async () => true, contains: async () => true },
+        tabs: { create: async () => undefined },
+        storage: {
+          local: {
+            get: async (key) => ({ [key]: storage[key] }),
+            set: async (values) => {
+              storage = { ...storage, ...values };
+            },
+          },
+        },
         runtime: {
+          getURL: (path) => path,
           sendMessage: async (message) => {
-            if (message.type === 'GET_TAB_CONTEXT')
-              return {
-                ok: true,
-                context: {
-                  tabId: 1,
-                  title: '예시 사이트',
-                  url: 'https://example.test',
-                  origin: 'https://example.test',
-                  supported: true,
-                  permissionGranted: true,
-                  cookiePermissionGranted: false,
-                  advancedBuildAvailable: false,
-                  advancedCaptureActive: false,
-                },
-              };
+            if (message.type === 'GET_TAB_CONTEXT') return { ok: true, context };
             if (message.type === 'GET_STATE') return { ok: true, state };
             if (message.type === 'GET_SETTINGS') return { ok: true, settings };
             if (message.type === 'UPDATE_SETTINGS') return { ok: true, settings: message.settings };
+            if (message.type === 'UPDATE_FINDING_STATUS') return { ok: true, state, changed: 1 };
+            if (message.type === 'HIGHLIGHT_ELEMENT')
+              return { ok: true, message: '화면에서 해당 요소를 표시했습니다.' };
+            if (message.type === 'PREVIEW_CRAWL')
+              return {
+                ok: true,
+                crawlPreview: {
+                  included: ['https://example.test/', 'https://example.test/about', longUrl],
+                  excluded: [
+                    {
+                      url: 'https://example.test/account/delete',
+                      reason: '삭제·결제 등 상태 변경 가능성',
+                    },
+                    { url: 'https://other.test/path', reason: '현재 사이트 범위 밖' },
+                  ],
+                },
+              };
             return { ok: true, state };
           },
         },
       };
+
+      const surfaceSelect = document.getElementById('preview-surface');
+      for (const [value, label] of [
+        ['panel', 'DevTools 패널'],
+        ['popup', '툴바 팝업'],
+        ['results', '결과 페이지'],
+      ]) {
+        const option = document.createElement('option');
+        option.value = value;
+        option.textContent = label;
+        option.selected = value === surface;
+        surfaceSelect.append(option);
+      }
+      const scenarioSelect = document.getElementById('preview-scenario');
+      for (const [value, factory] of Object.entries(scenarios)) {
+        const option = document.createElement('option');
+        option.value = value;
+        option.textContent = factory().label;
+        option.selected = value === scenarioName;
+        scenarioSelect.append(option);
+      }
+      const navigate = () => {
+        location.search = `?surface=${surfaceSelect.value}&scenario=${scenarioSelect.value}&tabId=1`;
+      };
+      // 결과 페이지는 주소의 tabId로 대상을 찾으므로, 미리보기에서도 값을 채워 둡니다.
+      if (!params.has('tabId')) {
+        params.set('tabId', '1');
+        history.replaceState(null, '', `?${params.toString()}`);
+      }
+      surfaceSelect.addEventListener('change', navigate);
+      scenarioSelect.addEventListener('change', navigate);
+
+      const entry = {
+        panel: '/src/panel/main.tsx',
+        popup: '/src/popup/main.tsx',
+        results: '/src/results/main.tsx',
+      }[surface];
+      const script = document.createElement('script');
+      script.type = 'module';
+      script.src = entry;
+      document.body.append(script);
     </script>
-    <script type="module" src="/src/panel/main.tsx"></script>
   </body>
 </html>

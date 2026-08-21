@@ -36,6 +36,12 @@ export type RuntimeMessage =
   | { type: 'PERFORMANCE_UPDATE'; url: string; snapshot: WebVitalsSnapshot }
   | { type: 'RESET_SCAN'; tabId: number; url: string }
   | { type: 'HIGHLIGHT_ELEMENT'; tabId: number; selector: string }
+  | {
+      type: 'UPDATE_FINDING_STATUS';
+      tabId: number;
+      fingerprints: string[];
+      status: Finding['status'];
+    }
   | { type: 'SPA_NAVIGATION'; url: string };
 
 export interface TabContext {
@@ -60,5 +66,7 @@ export type RuntimeResponse =
       message?: string;
       /** 화면 성능 측정을 계속할지 여부. false면 콘텐츠 스크립트가 주기 측정을 멈춥니다. */
       tracking?: boolean;
+      /** 상태가 실제로 바뀐 발견 사항 수 */
+      changed?: number;
     }
   | { ok: false; error: string };

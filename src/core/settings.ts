@@ -46,6 +46,22 @@ const presetBudgets: Record<
   },
 };
 
+/**
+ * 숫자 설정의 허용 범위. 화면의 입력 검증과 normalizeRuleSettings가 같은 값을 쓰도록 한곳에 둡니다.
+ */
+export const ruleSettingLimits = {
+  slowRequestMs: { min: 100, max: 60_000 },
+  verySlowRequestMs: { min: 100, max: 120_000 },
+  largeScriptBytes: { min: 10_000, max: 100_000_000 },
+  largeImageBytes: { min: 10_000, max: 100_000_000 },
+  largeOtherBytes: { min: 10_000, max: 100_000_000 },
+  maxDomNodes: { min: 1_000, max: 200_000 },
+  maxDomDepth: { min: 10, max: 500 },
+  maxShadowRoots: { min: 0, max: 1_000 },
+  maxSameOriginFrames: { min: 0, max: 100 },
+  domTimeBudgetMs: { min: 100, max: 10_000 },
+} as const satisfies Record<string, { min: number; max: number }>;
+
 export function applyScanPreset(settings: RuleSettings, preset: ScanPreset): RuleSettings {
   return normalizeRuleSettings({ ...settings, ...presetBudgets[preset], scanPreset: preset });
 }
@@ -67,16 +83,56 @@ export function normalizeRuleSettings(value?: Partial<RuleSettings>): RuleSettin
     scanPreset: ['quick', 'standard', 'thorough'].includes(merged.scanPreset)
       ? merged.scanPreset
       : 'standard',
-    slowRequestMs: clamp(merged.slowRequestMs, 100, 60_000),
-    verySlowRequestMs: clamp(merged.verySlowRequestMs, merged.slowRequestMs, 120_000),
-    largeScriptBytes: clamp(merged.largeScriptBytes, 10_000, 100_000_000),
-    largeImageBytes: clamp(merged.largeImageBytes, 10_000, 100_000_000),
-    largeOtherBytes: clamp(merged.largeOtherBytes, 10_000, 100_000_000),
-    maxDomNodes: clamp(merged.maxDomNodes, 1_000, 200_000),
-    maxDomDepth: clamp(merged.maxDomDepth, 10, 500),
-    maxShadowRoots: clamp(merged.maxShadowRoots, 0, 1_000),
-    maxSameOriginFrames: clamp(merged.maxSameOriginFrames, 0, 100),
-    domTimeBudgetMs: clamp(merged.domTimeBudgetMs, 100, 10_000),
+    slowRequestMs: clamp(
+      merged.slowRequestMs,
+      ruleSettingLimits.slowRequestMs.min,
+      ruleSettingLimits.slowRequestMs.max,
+    ),
+    verySlowRequestMs: clamp(
+      merged.verySlowRequestMs,
+      Math.max(ruleSettingLimits.verySlowRequestMs.min, merged.slowRequestMs),
+      ruleSettingLimits.verySlowRequestMs.max,
+    ),
+    largeScriptBytes: clamp(
+      merged.largeScriptBytes,
+      ruleSettingLimits.largeScriptBytes.min,
+      ruleSettingLimits.largeScriptBytes.max,
+    ),
+    largeImageBytes: clamp(
+      merged.largeImageBytes,
+      ruleSettingLimits.largeImageBytes.min,
+      ruleSettingLimits.largeImageBytes.max,
+    ),
+    largeOtherBytes: clamp(
+      merged.largeOtherBytes,
+      ruleSettingLimits.largeOtherBytes.min,
+      ruleSettingLimits.largeOtherBytes.max,
+    ),
+    maxDomNodes: clamp(
+      merged.maxDomNodes,
+      ruleSettingLimits.maxDomNodes.min,
+      ruleSettingLimits.maxDomNodes.max,
+    ),
+    maxDomDepth: clamp(
+      merged.maxDomDepth,
+      ruleSettingLimits.maxDomDepth.min,
+      ruleSettingLimits.maxDomDepth.max,
+    ),
+    maxShadowRoots: clamp(
+      merged.maxShadowRoots,
+      ruleSettingLimits.maxShadowRoots.min,
+      ruleSettingLimits.maxShadowRoots.max,
+    ),
+    maxSameOriginFrames: clamp(
+      merged.maxSameOriginFrames,
+      ruleSettingLimits.maxSameOriginFrames.min,
+      ruleSettingLimits.maxSameOriginFrames.max,
+    ),
+    domTimeBudgetMs: clamp(
+      merged.domTimeBudgetMs,
+      ruleSettingLimits.domTimeBudgetMs.min,
+      ruleSettingLimits.domTimeBudgetMs.max,
+    ),
     suppressedRuleIds: [...new Set(merged.suppressedRuleIds)].slice(0, 500),
     baselineFingerprints: [...new Set(merged.baselineFingerprints)].slice(0, 50_000),
   };

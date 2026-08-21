@@ -552,6 +552,19 @@ async function handle(
         };
       }
     }
+    case 'UPDATE_FINDING_STATUS': {
+      const state = states.get(message.tabId);
+      if (!state) return { ok: false, error: '검사 결과를 찾을 수 없습니다.' };
+      const targets = new Set(message.fingerprints);
+      let changed = 0;
+      for (const finding of state.findings)
+        if (targets.has(finding.fingerprint) && finding.status !== message.status) {
+          finding.status = message.status;
+          changed += 1;
+        }
+      if (changed) await persist(message.tabId);
+      return { ok: true, state: stateForUi(state), changed };
+    }
     case 'SPA_NAVIGATION': {
       const tabId = sender.tab?.id;
       const state = tabId === undefined ? undefined : states.get(tabId);

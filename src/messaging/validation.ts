@@ -1,5 +1,5 @@
 import type { RuntimeMessage } from '../types/messages';
-import { categories, confidences, severities } from '../types/finding';
+import { categories, confidences, findingStatuses, severities } from '../types/finding';
 
 const allowed = new Set<RuntimeMessage['type']>([
   'GET_TAB_CONTEXT',
@@ -16,6 +16,7 @@ const allowed = new Set<RuntimeMessage['type']>([
   'PERFORMANCE_UPDATE',
   'RESET_SCAN',
   'HIGHLIGHT_ELEMENT',
+  'UPDATE_FINDING_STATUS',
   'SPA_NAVIGATION',
   'START_CRAWL',
   'CRAWL_RESULTS',
@@ -34,6 +35,19 @@ export function isRuntimeMessage(value: unknown): value is RuntimeMessage {
   if ('url' in value && typeof Reflect.get(value, 'url') !== 'string') return false;
   if (type === 'HIGHLIGHT_ELEMENT' && typeof Reflect.get(value, 'selector') !== 'string')
     return false;
+  if (type === 'UPDATE_FINDING_STATUS') {
+    const fingerprints = Reflect.get(value, 'fingerprints');
+    if (
+      !Array.isArray(fingerprints) ||
+      fingerprints.length < 1 ||
+      fingerprints.length > 50_000 ||
+      !fingerprints.every(
+        (item) => typeof item === 'string' && item.length > 0 && item.length <= 200,
+      )
+    )
+      return false;
+    if (!isFindingStatus(Reflect.get(value, 'status'))) return false;
+  }
   if (
     (type === 'START_CRAWL' || type === 'PREVIEW_CRAWL') &&
     (typeof Reflect.get(value, 'maxPages') !== 'number' ||
@@ -74,6 +88,10 @@ export function isRuntimeMessage(value: unknown): value is RuntimeMessage {
   if (type === 'PERFORMANCE_UPDATE' && !isWebVitalsSnapshot(Reflect.get(value, 'snapshot')))
     return false;
   return true;
+}
+
+function isFindingStatus(value: unknown): value is (typeof findingStatuses)[number] {
+  return findingStatuses.includes(value as (typeof findingStatuses)[number]);
 }
 
 function isPlainObject(value: unknown): value is Record<string, unknown> {
@@ -143,6 +161,7 @@ function isFinding(value: unknown): boolean {
     )
   )
     return false;
+  if (value.status !== undefined && !isFindingStatus(value.status)) return false;
   return (
     typeof value.timestamp === 'number' &&
     Number.isFinite(value.timestamp) &&
