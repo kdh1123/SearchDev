@@ -396,3 +396,9 @@
     break-inside: avoid;
   }
 }
+
+.result-more {
+  display: flex;
+  justify-content: center;
+  padding: var(--space-3);
+}

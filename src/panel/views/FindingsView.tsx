@@ -20,6 +20,7 @@ import {
   type ActiveFilter,
 } from '../../ui/components/Controls';
 import { Button } from '../../ui/components/Button';
+import { FilterPresetBar, presetToFilters } from '../../ui/components/FilterPresets';
 import { Icon } from '../../ui/components/Icon';
 import { formatCount } from '../../ui/format';
 import { useDebouncedValue } from '../../ui/hooks/useDebouncedValue';
@@ -45,6 +46,7 @@ export interface FindingsViewProps {
   errorsOnly: boolean;
   suppressedCount: number;
   onOpenSettings: () => void;
+  onNotify: (tone: 'success' | 'info' | 'error', message: string) => void;
 }
 
 export function FindingsView({
@@ -63,6 +65,7 @@ export function FindingsView({
   errorsOnly,
   suppressedCount,
   onOpenSettings,
+  onNotify,
 }: FindingsViewProps): React.JSX.Element {
   const [limit, setLimit] = React.useState(pageSize);
   const debouncedQuery = useDebouncedValue(filters.query, 200);
@@ -252,6 +255,15 @@ export function FindingsView({
           ]}
         />
       </div>
+
+      <FilterPresetBar
+        presets={preferences.filterPresets}
+        filters={filters}
+        canSave={isFilterActive(filters)}
+        onApply={(preset) => setFilters(presetToFilters(preset))}
+        onChange={(filterPresets) => updatePreferences({ filterPresets })}
+        onNotify={onNotify}
+      />
 
       <div className="list-status">
         <FilterChips

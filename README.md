@@ -37,18 +37,34 @@ SearchDev는 **내가 소유했거나 검사 허가를 받은 사이트**만 진
 
 이 설정은 **검사 프리셋(빠른/표준/정밀)** 과 다릅니다. 프리셋은 "무엇을 얼마나 검사할지", 보기 방식은 "결과를 어떻게 보여 줄지"를 정하며 서로 영향을 주지 않습니다.
 
+### 검사 기록과 비교
+
+검사를 마칠 때마다 **요약만** 이 브라우저에 저장됩니다. 개발자 도구 패널의 **검사 기록** 화면에서 확인합니다.
+
+- **저장되는 것**: 검사 시각, 점수와 등급, 중요도·분야별 건수, 확인한 화면 수, 요청 수, 발견 사항 **지문**(되돌릴 수 없는 8자리 해시), 이미 가려진 대상 주소
+- **저장되지 않는 것**: 발견 사항 본문과 근거, 코드 조각, 통신 기록, 요청·응답 헤더, 쿠키 값, 저장소 값
+- **보관 한도**: 사이트당 최근 20회 · 전체 200회 · 최대 30일. 넘으면 오래된 기록부터 자동으로 지워집니다
+- **삭제**: 검사 기록 화면에서 이 사이트만 또는 전체를 즉시 삭제할 수 있습니다. 확장 프로그램을 삭제해도 함께 사라집니다
+- **외부 전송 없음**, 저장에 실패해도 검사 자체는 그대로 진행됩니다
+
+기록이 두 번 이상 쌓이면 지금 결과와 비교해 **새로 생긴 문제 / 사라진 문제 / 그대로인 문제 / 다시 나타난 문제**를 보여 줍니다. "다시 나타난 문제"는 과거에 한 번 사라졌다가 지금 다시 발견된 항목으로, 원인이 완전히 해결되지 않았을 가능성이 높아 우선 확인 대상입니다.
+
+### 필터 프리셋
+
+발견 사항 화면에서 자주 쓰는 검색어와 필터 조합을 이름 붙여 저장할 수 있습니다. 저장되는 것은 "어떻게 걸러 볼지"뿐이며 검사 결과는 담기지 않습니다. 최대 20개까지 저장되고, 같은 이름으로 저장하면 덮어쓸지 먼저 확인합니다.
+
 ### 키보드 단축키
 
 개발자 도구 패널에서 `?`를 누르면 아래 목록을 언제든 볼 수 있습니다.
 
-| 키        | 동작                                                |
-| --------- | --------------------------------------------------- |
-| `1`–`6`   | 화면 이동 (요약 · 발견 · 오류 · 통신 · 속도 · 설정) |
-| `/`       | 발견 사항 검색으로 이동                             |
-| `j` / `k` | 다음 · 이전 발견 사항                               |
-| `r`       | 검사 다시 실행                                      |
-| `Esc`     | 열려 있는 상세 패널이나 대화 상자 닫기              |
-| `?`       | 단축키 도움말                                       |
+| 키        | 동작                                                       |
+| --------- | ---------------------------------------------------------- |
+| `1`–`7`   | 화면 이동 (요약 · 발견 · 오류 · 통신 · 속도 · 기록 · 설정) |
+| `/`       | 발견 사항 검색으로 이동                                    |
+| `j` / `k` | 다음 · 이전 발견 사항                                      |
+| `r`       | 검사 다시 실행                                             |
+| `Esc`     | 열려 있는 상세 패널이나 대화 상자 닫기                     |
+| `?`       | 단축키 도움말                                              |
 
 ### 개발자 도구 패널의 버튼
 
@@ -111,11 +127,13 @@ SearchDev는 **내가 소유했거나 검사 허가를 받은 사이트**만 진
 
 - Simple/developer view modes stored separately from scan settings, so one product serves both audiences
 - Toolbar popup with a three-step first-run guide, current origin, permission state, preset selection, scan, stop, and a link to the plain-language results page
-- DevTools `SearchDev` panel with Overview, Findings, Errors, Network, Performance, and Settings views, a responsive toolbar that collapses into overflow menus, and keyboard shortcuts
+- DevTools `SearchDev` panel with Overview, Findings, Errors, Network, Performance, History, and Settings views, a responsive toolbar that collapses into overflow menus, and keyboard shortcuts
 - Faceted finding filters with per-option counts, active-filter chips, rule/URL grouping, prev-next navigation in the detail drawer, and open/acknowledged/resolved status tracking
 - Network view with URL search, status/method/kind/cache filters, sortable columns, human-readable sizes and durations, and a detail panel limited to already-redacted metadata
 - Core Web Vitals rated against the published web.dev thresholds, with a plain-language explanation of every metric and of why a value may be missing
 - Printable results page (`인쇄 · PDF`) that expands every finding before printing
+- Named filter presets for frequently used search and filter combinations
+- Bounded local scan history (summary only, 20 per origin, 200 total, 30 days) with new / resolved / unchanged / recurring comparison and one-click deletion
 - Reload-and-scan recording through `chrome.devtools.network`
 - Runtime `error`, resource error, and `unhandledrejection` capture with deduplication
 - DOM/accessibility checks: duplicate IDs, image alt, controls and labels, iframe title/sandbox, empty and JavaScript links, heading order, inline handlers, large/deep DOM, insecure form actions
@@ -221,6 +239,7 @@ The standard manifest deliberately omits `debugger`, broad mandatory host access
 - React's escaped rendering is used throughout; no `dangerouslySetInnerHTML` is used by extension UI.
 - Runtime messages are allowlisted and structurally validated. Content results are associated with the sender tab rather than trusting a supplied tab ID.
 - Findings distinguish Confirmed, Likely, and Potential. These describe evidence strength, not business impact.
+- Scan history stores only aggregate counts, the score, and irreversible fingerprints. A test asserts that no header, body, cookie, or snippet field can reach the history store, and history writes are wrapped so a storage failure can never interrupt a scan.
 - The health score is computed per rule family, not per finding, with a logarithmic volume factor and an exponential aggregate transform, so it degrades gradually instead of saturating at zero. Informational findings carry no weight. Every score is reported together with the rule families that caused it.
 
 ## Tests
@@ -235,6 +254,8 @@ npm run build
 ```
 
 `npm run test:extension` loads the built extension in Chromium and verifies that the service worker starts, the popup and results pages render, and the AST analyzer worker is still readable from an ordinary page origin through its dynamic URL.
+
+`npm run test:e2e` runs the local fixture check plus an accessibility and responsive suite against `preview.html`: accessible names on every interactive element, WCAG 2.2 AA text contrast in both light and dark themes, keyboard-only navigation, focus trapping and restoration in the drawer and dialogs, heading order, and the absence of horizontal page scroll at 320 / 480 / 768 / 1280 px. The rules are implemented directly rather than pulling in an auditing dependency.
 
 `npm run dev` serves `preview.html`, a standalone harness that renders the popup, DevTools panel, or results page against fixture data without loading the extension. A selector in the bottom-right corner switches between surfaces and between scenarios — typical results, 2,000 findings with 5,000 requests, Critical/High only, no findings, scanning, failed, baseline comparison, permission missing, unsupported page, and before-scan. Use it to check layout at 320 / 480 / 768 / 1280 px.
 
@@ -255,7 +276,7 @@ src/messaging/        runtime schema guards
 src/reporting/        redacted report exporters
 src/types/            common Finding, scan, and message types
 src/utils/            fingerprinting, URL scope, and redaction
-tests/                unit and regression tests, Playwright fixture, extension smoke test, demo server
+tests/                unit, component, regression, and accessibility tests plus the extension smoke test
 docs/                 security and rule-authoring notes
 ```
 

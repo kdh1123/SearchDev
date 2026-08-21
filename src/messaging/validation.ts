@@ -17,6 +17,8 @@ const allowed = new Set<RuntimeMessage['type']>([
   'RESET_SCAN',
   'HIGHLIGHT_ELEMENT',
   'UPDATE_FINDING_STATUS',
+  'GET_SCAN_HISTORY',
+  'DELETE_SCAN_HISTORY',
   'SPA_NAVIGATION',
   'START_CRAWL',
   'CRAWL_RESULTS',
@@ -47,6 +49,10 @@ export function isRuntimeMessage(value: unknown): value is RuntimeMessage {
     )
       return false;
     if (!isFindingStatus(Reflect.get(value, 'status'))) return false;
+  }
+  if (type === 'GET_SCAN_HISTORY' || type === 'DELETE_SCAN_HISTORY') {
+    const origin = Reflect.get(value, 'origin');
+    if (origin !== undefined && (typeof origin !== 'string' || origin.length > 2_000)) return false;
   }
   if (
     (type === 'START_CRAWL' || type === 'PREVIEW_CRAWL') &&

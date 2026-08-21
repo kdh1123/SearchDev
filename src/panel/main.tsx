@@ -25,11 +25,13 @@ import { FindingsView } from './views/FindingsView';
 import { NetworkView } from './views/NetworkView';
 import { PerformanceView } from './views/PerformanceView';
 import { SettingsView, presetCopy } from './views/SettingsView';
+import { HistoryView } from './views/HistoryView';
+import type { ScanHistoryEntry } from '../background/historyStore';
 import '../ui/base.css';
 import '../ui/components/components.css';
 import './panel.css';
 
-type View = 'overview' | 'findings' | 'errors' | 'network' | 'performance' | 'settings';
+type View = 'overview' | 'findings' | 'errors' | 'network' | 'performance' | 'history' | 'settings';
 
 const views: Array<{ id: View; label: string; short: string }> = [
   { id: 'overview', label: '종합 안내', short: '요약' },
@@ -37,6 +39,7 @@ const views: Array<{ id: View; label: string; short: string }> = [
   { id: 'errors', label: '오류', short: '오류' },
   { id: 'network', label: '통신 기록', short: '통신' },
   { id: 'performance', label: '속도·반응성', short: '속도' },
+  { id: 'history', label: '검사 기록', short: '기록' },
   { id: 'settings', label: '검사 설정', short: '설정' },
 ];
 
@@ -57,6 +60,8 @@ function Panel(): React.JSX.Element {
   const [confirmReload, setConfirmReload] = useState(false);
   const [showShortcuts, setShowShortcuts] = useState(false);
   const [navOpen, setNavOpen] = useState(false);
+  const [history, setHistory] = useState<ScanHistoryEntry[]>([]);
+  const [historyLoading, setHistoryLoading] = useState(false);
   const listRef = useRef<HTMLDivElement>(null);
 
   const { notices, push, dismiss } = useNotices();
@@ -317,6 +322,34 @@ function Panel(): React.JSX.Element {
     return () => document.removeEventListener('keydown', onKeyDown);
   });
 
+  const historyOrigin = context?.origin ?? '';
+  const loadHistory = useCallback(async (): Promise<void> => {
+    if (!historyOrigin) return;
+    setHistoryLoading(true);
+    const response = await send({ type: 'GET_SCAN_HISTORY', origin: historyOrigin });
+    if (response.ok) setHistory(response.history ?? []);
+    else push('error', response.error);
+    setHistoryLoading(false);
+  }, [historyOrigin, send, push]);
+
+  // 기록 화면을 열 때와 검사가 끝났을 때만 조회합니다.
+  useEffect(() => {
+    if (view === 'history') void loadHistory();
+  }, [view, loadHistory, state?.metrics.completedAt]);
+
+  const deleteHistory = useCallback(
+    async (origin?: string): Promise<void> => {
+      const response = await send({ type: 'DELETE_SCAN_HISTORY', origin });
+      if (!response.ok) {
+        push('error', response.error);
+        return;
+      }
+      push('success', `검사 기록 ${formatCount(response.deleted ?? 0)}건을 삭제했습니다.`);
+      await loadHistory();
+    },
+    [send, push, loadHistory],
+  );
+
   const errorCount = listed.filter((finding) => finding.category === 'Errors').length;
   const selectedIndex = selected
     ? visibleOrder.findIndex((finding) => finding.id === selected.id)
@@ -525,6 +558,7 @@ function Panel(): React.JSX.Element {
                   errorsOnly={view === 'errors'}
                   suppressedCount={settings.suppressedRuleIds.length}
                   onOpenSettings={() => setView('settings')}
+                  onNotify={notify}
                 />
               )}
               {view === 'network' && (
@@ -532,6 +566,21 @@ function Panel(): React.JSX.Element {
               )}
               {view === 'performance' && (
                 <PerformanceView state={state} viewMode={preferences.viewMode} />
+              )}
+              {view === 'history' && (
+                <HistoryView
+                  origin={historyOrigin}
+                  history={history}
+                  loading={historyLoading}
+                  findings={listed}
+                  hasCurrentScan={Boolean(state)}
+                  onSelect={(finding) => {
+                    setVisibleOrder([finding]);
+                    setSelected(finding);
+                  }}
+                  onDelete={deleteHistory}
+                  onRefresh={() => void loadHistory()}
+                />
               )}
               {view === 'settings' && (
                 <SettingsView
@@ -629,9 +678,9 @@ function Panel(): React.JSX.Element {
         <dl className="shortcut-list">
           <div>
             <dt>
-              <kbd>1</kbd>–<kbd>6</kbd>
+              <kbd>1</kbd>–<kbd>7</kbd>
             </dt>
-            <dd>화면 이동 (요약 · 발견 · 오류 · 통신 · 속도 · 설정)</dd>
+            <dd>화면 이동 (요약 · 발견 · 오류 · 통신 · 속도 · 기록 · 설정)</dd>
           </div>
           <div>
             <dt>

@@ -1,4 +1,5 @@
 import type { CrawlPreview } from '../crawler/sameOriginCrawler';
+import type { ScanHistoryEntry } from '../background/historyStore';
 import type { Finding, NetworkRecord, RuleSettings, ScanState, WebVitalsSnapshot } from './finding';
 
 export type RuntimeMessage =
@@ -42,6 +43,8 @@ export type RuntimeMessage =
       fingerprints: string[];
       status: Finding['status'];
     }
+  | { type: 'GET_SCAN_HISTORY'; origin?: string }
+  | { type: 'DELETE_SCAN_HISTORY'; origin?: string }
   | { type: 'SPA_NAVIGATION'; url: string };
 
 export interface TabContext {
@@ -68,5 +71,9 @@ export type RuntimeResponse =
       tracking?: boolean;
       /** 상태가 실제로 바뀐 발견 사항 수 */
       changed?: number;
+      /** 로컬에 보관된 검사 기록 요약 */
+      history?: ScanHistoryEntry[];
+      /** 삭제된 검사 기록 수 */
+      deleted?: number;
     }
   | { ok: false; error: string };

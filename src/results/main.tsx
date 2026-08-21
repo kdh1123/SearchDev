@@ -37,6 +37,8 @@ import '../ui/components/components.css';
 import './results.css';
 
 const tabId = Number(new URLSearchParams(location.search).get('tabId'));
+/** 한 번에 그리는 최대 항목 수. 결과가 아주 많아도 페이지가 멈추지 않게 합니다. */
+const pageSize = 200;
 
 const reportFormats: Array<{ id: 'html' | 'md' | 'json' | 'sarif'; label: string; who: string }> = [
   { id: 'html', label: '읽기 쉬운 HTML', who: '보고용으로 그대로 전달하기 좋습니다' },
@@ -152,6 +154,7 @@ function Results(): React.JSX.Element {
   const [filters, setFilters] = useState<FindingFilterState>(emptyFilterState);
   const [sort, setSort] = useState<FindingSort>('severity');
   const [expandAll, setExpandAll] = useState<boolean | null>(null);
+  const [limit, setLimit] = useState(pageSize);
   const { notices, push, dismiss } = useNotices();
   const copy = useCopy(useCallback((tone, message) => push(tone, message), [push]));
   const { preferences, update } = useUiPreferences();
@@ -188,9 +191,12 @@ function Results(): React.JSX.Element {
     return () => window.clearInterval(timer);
   }, [refresh, running]);
 
-  // 인쇄물에는 접힌 항목이 빠지면 안 되므로 인쇄 직전에 모두 펼칩니다.
+  // 인쇄물에는 접힌 항목이나 잘린 항목이 빠지면 안 되므로 인쇄 직전에 모두 펼쳐 표시합니다.
   useEffect(() => {
-    const expand = (): void => setExpandAll(true);
+    const expand = (): void => {
+      setExpandAll(true);
+      setLimit(Number.MAX_SAFE_INTEGER);
+    };
     window.addEventListener('beforeprint', expand);
     return () => window.removeEventListener('beforeprint', expand);
   }, []);
@@ -224,6 +230,8 @@ function Results(): React.JSX.Element {
     () => sortFindings(filterFindings(listed, effective, filterContext), sort),
     [listed, effective, filterContext, sort],
   );
+  const shownFindings = useMemo(() => ordered.slice(0, limit), [ordered, limit]);
+  useEffect(() => setLimit(pageSize), [effective, sort]);
 
   const count = (category: FindingCategory): number =>
     listed.filter((finding) => finding.category === category).length;
@@ -326,6 +334,7 @@ function Results(): React.JSX.Element {
           <Button
             onClick={() => {
               setExpandAll(true);
+              setLimit(Number.MAX_SAFE_INTEGER);
               window.setTimeout(() => window.print(), 50);
             }}
           >
@@ -529,9 +538,11 @@ function Results(): React.JSX.Element {
             </header>
             <p className="muted result-count" aria-live="polite">
               {formatCount(listed.length)}건 중 {formatCount(ordered.length)}건 표시
+              {ordered.length > shownFindings.length &&
+                ` · 우선 ${formatCount(shownFindings.length)}건만 그림`}
             </p>
             {ordered.length ? (
-              ordered.map((finding) => (
+              shownFindings.map((finding) => (
                 <FindingCard
                   key={`${finding.id}:${expandAll}`}
                   finding={finding}
@@ -556,6 +567,14 @@ function Results(): React.JSX.Element {
                   ) : undefined
                 }
               />
+            )}
+            {ordered.length > shownFindings.length && (
+              <div className="result-more no-print">
+                <Button onClick={() => setLimit((value) => value + pageSize)}>
+                  <Icon name="chevron-down" /> {formatCount(ordered.length - shownFindings.length)}
+                  건 더 보기
+                </Button>
+              </div>
             )}
           </section>
 

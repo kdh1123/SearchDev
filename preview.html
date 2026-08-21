@@ -144,6 +144,34 @@
         }));
       }
 
+      /** 검사 기록 화면을 확인하기 위한 고정 기록입니다. 요약 값만 담습니다. */
+      function makeHistory(count, currentFingerprints) {
+        return Array.from({ length: count }, (_, index) => {
+          const age = count - index;
+          // 중간 검사에서는 일부 지문이 사라졌다가 최근에 다시 나타나도록 구성합니다.
+          const fingerprints =
+            age === 2
+              ? currentFingerprints.filter((_value, position) => position % 3 !== 0)
+              : currentFingerprints.slice(0, Math.max(1, currentFingerprints.length - age));
+          return {
+            id: `https://example.test ${now - age * 3_600_000}`,
+            origin: 'https://example.test',
+            targetUrl: 'https://example.test/dashboard',
+            startedAt: now - age * 3_600_000,
+            completedAt: now - age * 3_600_000 + 5_000,
+            durationMs: 5_000,
+            score: Math.max(5, 30 + index * 7),
+            label: index > count - 3 ? '개선 필요' : '위험',
+            pagesScanned: 3,
+            httpRequests: 120 + index * 10,
+            totalFindings: fingerprints.length,
+            severityCounts: { Critical: 2, High: 5, Medium: 9, Low: 12 },
+            categoryCounts: { Errors: 4, Security: 8, Accessibility: 10 },
+            fingerprints,
+          };
+        });
+      }
+
       function baseState(overrides = {}) {
         return {
           tabId: 1,
@@ -266,10 +294,27 @@
           },
         }),
         beforescan: () => ({ label: '검사 전', state: undefined }),
+        nohistory: () => ({
+          label: '기록 없음',
+          state: baseState({
+            findings: Array.from({ length: 8 }, (_, index) => makeFinding(index)),
+            networkRecords: makeRecords(10),
+            metrics: { ...baseState().metrics, httpRequests: 10 },
+          }),
+          history: [],
+        }),
       };
 
       const scenario = (scenarios[scenarioName] ?? scenarios.typical)();
       const state = scenario.state;
+      const history =
+        scenario.history ??
+        (state
+          ? makeHistory(
+              6,
+              (state.findings ?? []).map((finding) => finding.fingerprint),
+            )
+          : []);
       const settings = {
         scanPreset: 'standard',
         slowRequestMs: 2000,
@@ -327,6 +372,9 @@
             if (message.type === 'GET_SETTINGS') return { ok: true, settings };
             if (message.type === 'UPDATE_SETTINGS') return { ok: true, settings: message.settings };
             if (message.type === 'UPDATE_FINDING_STATUS') return { ok: true, state, changed: 1 };
+            if (message.type === 'GET_SCAN_HISTORY') return { ok: true, history };
+            if (message.type === 'DELETE_SCAN_HISTORY')
+              return { ok: true, deleted: history.length };
             if (message.type === 'HIGHLIGHT_ELEMENT')
               return { ok: true, message: '화면에서 해당 요소를 표시했습니다.' };
             if (message.type === 'PREVIEW_CRAWL')

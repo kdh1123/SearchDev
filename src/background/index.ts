@@ -8,6 +8,7 @@ import { redactHeaders, redactUrl } from '../utils/redact';
 import { defaultRuleSettings, normalizeRuleSettings, visibleFindings } from '../core/settings';
 import type { RuleSettings } from '../types/finding';
 import { deleteCaptureSession, loadCaptureSessions, saveCaptureSession } from './sessionStore';
+import { deleteScanHistory, loadScanHistory, saveScanHistory, summarizeScan } from './historyStore';
 
 /** 메모리에 보관하는 통신 기록 수. 이를 넘으면 오래된 기록부터 버립니다. */
 const maxRecordsInMemory = 50_000;
@@ -127,6 +128,19 @@ async function persist(tabId?: number): Promise<void> {
         ...state,
         networkRecords: state.networkRecords.slice(-maxRecordsPersisted),
       }).catch(() => undefined);
+  }
+}
+
+/**
+ * 검사가 끝나면 요약만 기록으로 남깁니다.
+ * 저장이 실패해도 검사 결과 자체는 그대로 사용할 수 있어야 하므로 오류를 삼킵니다.
+ */
+async function recordHistory(state: ScanState): Promise<void> {
+  try {
+    const entry = summarizeScan(state, visibleFindings(state.findings, settings));
+    if (entry) await saveScanHistory(entry);
+  } catch {
+    /* 저장 공간을 쓸 수 없어도 검사는 계속 사용할 수 있습니다. */
   }
 }
 
@@ -461,6 +475,7 @@ async function handle(
       state.analyzerErrors = [...new Set([...state.analyzerErrors, ...message.analyzerErrors])];
       states.set(tabId, state);
       await persist(tabId);
+      await recordHistory(state);
       return { ok: true };
     }
     case 'CONTENT_RESULTS': {
@@ -483,6 +498,7 @@ async function handle(
       state.phase = 'Completed';
       states.set(tabId, state);
       await persist(tabId);
+      await recordHistory(state);
       return { ok: true };
     }
     case 'NETWORK_RECORD': {
@@ -564,6 +580,20 @@ async function handle(
         }
       if (changed) await persist(message.tabId);
       return { ok: true, state: stateForUi(state), changed };
+    }
+    case 'GET_SCAN_HISTORY': {
+      try {
+        return { ok: true, history: await loadScanHistory(message.origin) };
+      } catch {
+        return { ok: false, error: '검사 기록을 읽지 못했습니다.' };
+      }
+    }
+    case 'DELETE_SCAN_HISTORY': {
+      try {
+        return { ok: true, deleted: await deleteScanHistory(message.origin) };
+      } catch {
+        return { ok: false, error: '검사 기록을 삭제하지 못했습니다.' };
+      }
     }
     case 'SPA_NAVIGATION': {
       const tabId = sender.tab?.id;
