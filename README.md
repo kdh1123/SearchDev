@@ -39,11 +39,35 @@ SearchDev는 **내가 소유했거나 검사 허가를 받은 사이트**만 진
 
 ### 결과를 읽는 법
 
-- **사이트 건강 점수**: 발견한 문제의 심각도와 근거 강도를 합친 참고 점수입니다. 공식 보안 인증 점수가 아닙니다.
+- **사이트 건강 점수**: 발견한 문제의 심각도와 근거 강도를 합친 참고 점수입니다. 공식 보안 인증 점수가 아닙니다. 점수 아래에 **무엇 때문에 몇 점이 깎였는지**가 함께 표시되므로, 위쪽 항목부터 해결하면 점수가 가장 크게 올라갑니다.
 - **중요도**(치명적 / 높음 / 보통 / 낮음 / 안내): 영향의 크기입니다.
 - **확인 정도**(확인됨 / 가능성 높음 / 검토 필요): 근거의 확실성입니다. SearchDev는 공격을 시도하지 않으므로, "검토 필요"는 "취약하다"는 뜻이 아니라 "사람이 확인해야 한다"는 뜻입니다.
 - 각 항목을 펼치면 **무엇이 문제인지 / 왜 확인해야 하는지 / 개발자에게 요청할 내용**이 순서대로 나옵니다. 이 문장을 그대로 담당자에게 전달해도 됩니다.
 - 같은 문제가 한 화면에서 20건을 넘으면 상위 20건만 개별로 보여 주고, 나머지는 전체 건수를 알려 주는 요약 항목 한 건으로 묶습니다.
+
+### 사이트 건강 점수 계산 방식
+
+같은 문제가 100번 나와도 고쳐야 할 일은 하나이므로, 점수는 **개별 항목 수가 아니라 규칙 묶음 단위**로 계산합니다.
+
+1. 같은 규칙(그리고 `headers.missing.*`처럼 한 번의 설정으로 함께 해결되는 규칙군)을 하나로 묶습니다.
+2. 묶음마다 `중요도 가중치 × 확인 정도 가중치 × 건수 배수`를 구합니다.
+   - 중요도: 치명적 40 · 높음 20 · 보통 8 · 낮음 2.5 · **안내 0**
+   - 확인 정도: 확인됨 1.0 · 가능성 높음 0.7 · **검토 필요 0.35**
+   - 건수 배수: 1건 1.00배 · 10건 1.50배 · 100건 이상 2.00배 (완만하게 증가)
+3. 모든 묶음의 합계를 `100 × (1 − e^(−합계/100))` 으로 환산해 감점합니다.
+
+이 방식 덕분에
+
+- **문제가 많은 사이트끼리도 점수가 구분됩니다.** 감점이 한 번에 100점으로 몰리지 않습니다.
+- **하나라도 고치면 점수가 반드시 올라갑니다.** 상한에 걸려 변화가 보이지 않는 구간이 없습니다.
+- **관찰만 한 항목이 점수를 무너뜨리지 않습니다.** "검토 필요"·"안내" 항목만 수백 건 있는 사이트는 90점대를 유지합니다.
+
+| 사이트 상태                        | 점수   | 등급      |
+| ---------------------------------- | ------ | --------- |
+| 문제가 거의 없음                   | 95~100 | 양호      |
+| 보안 헤더 몇 개와 접근성 소수 항목 | 85~90  | 주의      |
+| 오류·느린 요청·접근성 문제가 섞임  | 45~65  | 개선 필요 |
+| 실행 오류와 전송 보안 문제가 다수  | 10~35  | 위험      |
 
 ### 자주 겪는 상황
 
@@ -165,6 +189,7 @@ The standard manifest deliberately omits `debugger`, broad mandatory host access
 - React's escaped rendering is used throughout; no `dangerouslySetInnerHTML` is used by extension UI.
 - Runtime messages are allowlisted and structurally validated. Content results are associated with the sender tab rather than trusting a supplied tab ID.
 - Findings distinguish Confirmed, Likely, and Potential. These describe evidence strength, not business impact.
+- The health score is computed per rule family, not per finding, with a logarithmic volume factor and an exponential aggregate transform, so it degrades gradually instead of saturating at zero. Informational findings carry no weight. Every score is reported together with the rule families that caused it.
 
 ## Tests
 

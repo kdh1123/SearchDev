@@ -221,9 +221,60 @@ export function localizeFinding(finding: Finding): Finding {
   return finding;
 }
 
+/**
+ * 점수 감점 원인을 한 줄로 보여 줄 때 쓰는 규칙 이름입니다.
+ * 키는 규칙 묶음 식별자(`headers.missing` 등)이며, 없으면 분야 이름으로 대체합니다.
+ */
+const ruleFamilyKo: Record<string, string> = {
+  'a11y.image-alt': '이미지 대체 문구 없음',
+  'a11y.input-label': '입력란 설명 없음',
+  'a11y.button-name': '버튼 이름 없음',
+  'a11y.iframe-title': '삽입 화면 제목 없음',
+  'a11y.heading-order': '제목 단계 건너뜀',
+  'dom.duplicate-id': '화면 요소 ID 중복',
+  'dom.broken-image': '불러오지 못한 이미지',
+  'dom.empty-href': '이동 주소 없는 링크',
+  'errors.runtime': '자바스크립트 실행 오류',
+  'errors.resource': '파일 불러오기 오류',
+  'errors.unhandled-rejection': '처리되지 않은 비동기 오류',
+  'network.http-error': '서버 요청 오류',
+  'network.failed': '통신 요청 실패',
+  'network.slow': '느린 통신 요청',
+  'network.large-resource': '용량이 큰 파일',
+  'network.duplicate': '같은 요청 반복',
+  'network.redirect': '주소 이동 발생',
+  'network.mixed-content': '안전하지 않은 HTTP 요청',
+  'network.missing-content-type': '파일 종류 정보 없음',
+  'headers.missing': '보안 응답 설정 누락',
+  'headers.weak-csp': '느슨한 콘텐츠 보안 정책',
+  'headers.potential-cors': '다른 사이트 요청 허용 설정',
+  'cookies.missing-secure': '쿠키 Secure 설정 없음',
+  'cookies.missing-httponly': '스크립트가 읽을 수 있는 쿠키',
+  'cookies.samesite-none': '교차 사이트 허용 쿠키',
+  'privacy.sensitive-storage': '민감할 수 있는 브라우저 저장 항목',
+  'performance.dom-size': '화면 요소가 너무 많음',
+  'performance.dom-depth': '화면 구조가 너무 깊음',
+  'security.javascript-url': '자바스크립트 실행 링크',
+  'security.blank-opener': '새 탭 링크 보호 설정 없음',
+  'security.iframe-sandbox': '삽입 화면 권한 제한 없음',
+  'security.external-resource-sri': '외부 파일 무결성 검증 없음',
+  'security.insecure-form-action': 'HTTP로 전송하는 입력 양식',
+  'security.inline-handler': 'HTML 안에 직접 쓴 스크립트',
+  'javascript.source-sink': '위험 기능으로 이어질 수 있는 코드',
+  'javascript.dangerous-sink': '위험 기능으로 이어질 수 있는 코드',
+  'javascript.ast-source-sink': '위험 기능으로 이어지는 데이터 흐름',
+  'javascript.postmessage-wildcard': '수신자를 제한하지 않은 메시지 전송',
+  'javascript.source-map': '소스맵 주소 노출',
+};
+
+export function ruleLabelKo(ruleId: string, category: FindingCategory): string {
+  return ruleFamilyKo[ruleId] ?? `${categoryKo[category]} 항목`;
+}
+
 export const glossary: Record<string, string> = {
   '사이트 건강 점수':
-    '발견된 문제의 심각도와 확인 정도를 종합한 참고 점수입니다. 보안 인증 점수는 아닙니다.',
+    '발견된 문제를 규칙 단위로 묶어, 영향의 크기(중요도)와 근거의 확실성(확인 정도)을 곱해 감점한 참고 점수입니다. ' +
+    '같은 문제가 여러 번 나와도 감점은 완만하게만 늘어나고, 안내 수준 항목은 감점하지 않습니다. 보안 인증 점수가 아닙니다.',
   HTTP: '브라우저와 서버가 자료를 주고받는 통신 규칙입니다.',
   DOM: '브라우저가 이해하는 화면 요소의 구조입니다.',
   iframe: '현재 페이지 안에 다른 페이지를 삽입하는 화면 영역입니다.',

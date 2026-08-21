@@ -23,6 +23,7 @@ import {
   glossary,
   localizeFinding,
   phaseKo,
+  ruleLabelKo,
   severityExplanation,
   severityKo,
 } from '../ui/korean';
@@ -713,14 +714,29 @@ function Panel(): React.JSX.Element {
               </small>
               {Object.entries(health.deductionsByCategory).length > 0 && (
                 <div className="score-deductions" aria-label="분야별 감점 원인">
-                  {Object.entries(health.deductionsByCategory)
-                    .sort(([, left], [, right]) => (right ?? 0) - (left ?? 0))
-                    .map(([item, value]) => (
-                      <span key={item}>
-                        {categoryKo[item as FindingCategory]} -{value}
-                      </span>
-                    ))}
+                  {Object.entries(health.deductionsByCategory).map(([item, value]) => (
+                    <span key={item}>
+                      {categoryKo[item as FindingCategory]} -{value}
+                    </span>
+                  ))}
                 </div>
+              )}
+              {health.topFactors.length > 0 && (
+                <ul className="score-factors" aria-label="점수를 가장 많이 낮춘 항목">
+                  {health.topFactors.map((factor) => (
+                    <li key={factor.ruleId}>
+                      <span>{ruleLabelKo(factor.ruleId, factor.category)}</span>
+                      <small>{factor.count.toLocaleString()}곳</small>
+                      <b>-{factor.deduction}</b>
+                    </li>
+                  ))}
+                </ul>
+              )}
+              {health.score !== null && (
+                <small className="score-note">
+                  규칙 {health.contributingRules}개가 점수에 반영되었습니다. 같은 문제가 여러 번
+                  나와도 감점은 완만하게 늘어나고, 안내 항목은 감점하지 않습니다.
+                </small>
               )}
             </div>
             <div className="stats">

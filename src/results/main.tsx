@@ -11,6 +11,7 @@ import {
   confidenceKo,
   localizeFinding,
   phaseKo,
+  ruleLabelKo,
   severityExplanation,
   severityKo,
 } from '../ui/korean';
@@ -120,6 +121,24 @@ function Results(): React.JSX.Element {
               </span>
             ))}
           </div>
+          {health.topFactors.length > 0 && (
+            <div className="score-causes">
+              <h3>점수를 가장 많이 낮춘 항목</h3>
+              <ul>
+                {health.topFactors.map((factor) => (
+                  <li key={factor.ruleId}>
+                    <span>{ruleLabelKo(factor.ruleId, factor.category)}</span>
+                    <small>{factor.count.toLocaleString()}곳</small>
+                    <b>-{factor.deduction}</b>
+                  </li>
+                ))}
+              </ul>
+              <small>
+                같은 문제가 여러 번 나와도 감점은 완만하게 늘어나고, 안내 수준 항목은 감점하지
+                않습니다. 위 항목부터 해결하면 점수가 가장 크게 올라갑니다.
+              </small>
+            </div>
+          )}
         </article>
         <div className="result-stats">
           <article className="card">

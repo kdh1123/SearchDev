@@ -39,8 +39,19 @@ describe('requested improvements', () => {
       references: [],
     });
     const health = calculateHealth(state(), [finding]);
-    expect(health.score).toBe(88);
-    expect(health.deductionsByCategory).toEqual({ Errors: 12 });
+    // 확인된 High 문제 1건: 20 × 1.0 × 1.0 → 100 × (1 - e^-0.2) ≈ 18점 감점
+    expect(health.score).toBe(82);
+    expect(health.deductionsByCategory).toEqual({ Errors: 18 });
+    expect(health.topFactors).toEqual([
+      {
+        ruleId: 'test.high',
+        category: 'Errors',
+        severity: 'High',
+        confidence: 'Confirmed',
+        count: 1,
+        deduction: 18,
+      },
+    ]);
   });
 
   it('applies bounded quick, standard, and thorough scan presets', () => {
@@ -141,5 +152,9 @@ describe('requested improvements', () => {
     expect(markdown).toContain('기존 문제: 1건');
     expect(html).toContain('우선 조치 사항');
     expect(html).toContain('공식 보안 인증');
+    // 점수만 보여 주지 않고 무엇 때문에 깎였는지 함께 알려 줍니다.
+    expect(markdown).toContain('## 점수를 낮춘 주요 항목');
+    expect(markdown).toContain('자바스크립트 실행 오류 — 1곳');
+    expect(html).toContain('점수를 낮춘 주요 항목');
   });
 });

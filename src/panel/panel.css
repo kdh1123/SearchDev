@@ -175,6 +175,41 @@ body,
   color: #d0d8e5;
   font-size: 11px;
 }
+.score-factors {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  width: 100%;
+  max-width: 520px;
+  margin: 12px 0 0;
+  padding: 0;
+  list-style: none;
+}
+.score-factors li {
+  display: grid;
+  grid-template-columns: 1fr auto auto;
+  align-items: baseline;
+  gap: 8px;
+  border-top: 1px solid #1d2530;
+  padding-top: 4px;
+  font-size: 12px;
+}
+.score-factors small {
+  color: #8c99ac;
+  font-size: 11px;
+}
+.score-factors b {
+  color: #e0b25d;
+  font-variant-numeric: tabular-nums;
+}
+.score-note {
+  display: block;
+  max-width: 520px;
+  margin-top: 10px;
+  color: #8c99ac;
+  font-size: 11px;
+  line-height: 1.5;
+}
 .score-양호 {
   border-color: #34785c;
 }

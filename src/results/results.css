@@ -170,3 +170,37 @@ body {
     grid-template-columns: 1fr;
   }
 }
+
+.score-causes {
+  margin-top: 14px;
+  border-top: 1px solid #222a36;
+  padding-top: 12px;
+  text-align: left;
+}
+.score-causes h3 {
+  margin: 0 0 8px;
+  color: #c3cddc;
+  font-size: 12px;
+}
+.score-causes ul {
+  margin: 0 0 8px;
+  padding: 0;
+  list-style: none;
+}
+.score-causes li {
+  display: grid;
+  grid-template-columns: 1fr auto auto;
+  align-items: baseline;
+  gap: 8px;
+  padding: 4px 0;
+  font-size: 13px;
+}
+.score-causes small {
+  color: #8b98aa;
+  font-size: 11px;
+  line-height: 1.5;
+}
+.score-causes b {
+  color: #e0b25d;
+  font-variant-numeric: tabular-nums;
+}
